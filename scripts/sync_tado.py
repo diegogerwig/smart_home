@@ -1,31 +1,47 @@
-"""Sincroniza los informes diarios de tado° hacia Supabase.
+"""Sincroniza los informes diarios de tado° en un archivo cifrado AES-256-GCM.
 
-Diseñado para ejecutarse desde GitHub Actions (diariamente) o en local.
-Características:
-- Rotación segura de refresh_token: en cuanto tado° devuelve un nuevo token,
-  se persiste inmediatamente en public.tado_sync_state antes de pedir datos.
-- Autodetección de tado° V3+ (my.tado.com) vs tado° X (hops.tado.com).
-- Control estricto de rate limit (la cuenta gratuita de tado° ronda 100 req/día).
-- Compatible con claves modernas sb_secret_... (solo cabecera apikey) y JWT legacy.
+Diseñado para ejecutarse desde GitHub Actions (sin bases de datos externas):
+- Lee el refresh_token desde data/token.enc.json (descifrado con TOKEN_ENCRYPTION_KEY),
+  o desde TADO_REFRESH_TOKEN / .tado_token.local en la primera ejecución.
+- Inmediatamente tras renovar el token, guarda el nuevo refresh_token cifrado en
+  data/token.enc.json para no perderlo si ocurre un fallo posterior.
+- Descarga dayReport de hoy (y días previos si la cuenta tiene AI Assist / Auto-Assist),
+  recortando los tramos estrictamente al día natural local [00:00, 24:00].
+- Mezcla con el histórico existente en data/tado.enc.json y lo re-cifra con AES-256-GCM
+  usando una clave derivada con PBKDF2-HMAC-SHA256 (600.000 iteraciones) de
+  "{DASHBOARD_USER}:{DASHBOARD_PASSWORD}" y un IV aleatorio de 96 bits en cada escritura.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import json
 import os
+import pathlib
 import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import requests
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 CLIENT_ID = "1bb50063-6b0c-4d11-bd99-387f4a91cc46"
 TOKEN_URL = "https://login.tado.com/oauth2/token"
 TADO_V2_BASE = "https://my.tado.com/api/v2"
 TADO_HOPS_BASE = "https://hops.tado.com"
 TIMEOUT = 30
-RATELIMIT_BUFFER = 5  # Detener antes de agotar completamente la cuota diaria
+RATELIMIT_BUFFER = 5
+PBKDF2_ITERATIONS = 600_000
+
+DATA_DIR = pathlib.Path("data")
+DATA_ENC_FILE = DATA_DIR / "tado.enc.json"
+TOKEN_ENC_FILE = DATA_DIR / "token.enc.json"
+LOCAL_TOKEN_FILE = pathlib.Path(".tado_token.local")
 
 
 def utc_now_iso() -> str:
@@ -39,229 +55,78 @@ def parse_iso_dt(value: str) -> datetime:
     return dt
 
 
-class SupabaseClient:
-    def __init__(self, url: str, secret_key: str) -> None:
-        self.base_url = url.rstrip("/")
-        self.secret_key = secret_key
-        self.session = requests.Session()
-        self.session.headers.update(self._headers())
-
-    def _headers(self) -> dict[str, str]:
-        headers = {
-            "apikey": self.secret_key,
-            "Content-Type": "application/json",
-            "User-Agent": "smart-home-tado-sync/1.0",
-        }
-        # Las claves modernas sb_secret_ NO son JWT y no deben ir en Authorization: Bearer
-        if not self.secret_key.startswith("sb_"):
-            headers["Authorization"] = f"Bearer {self.secret_key}"
-        return headers
-
-    def get_sync_state(self) -> dict[str, Any] | None:
-        resp = self.session.get(
-            f"{self.base_url}/rest/v1/tado_sync_state",
-            params={"key": "eq.default", "select": "refresh_token,home_id,generation"},
-            timeout=TIMEOUT,
-        )
-        resp.raise_for_status()
-        rows = resp.json()
-        return rows[0] if rows else None
-
-    def save_sync_state(
-        self,
-        refresh_token: str,
-        home_id: int | None = None,
-        generation: str | None = None,
-    ) -> None:
-        payload: dict[str, Any] = {
-            "key": "default",
-            "refresh_token": refresh_token,
-            "updated_at": utc_now_iso(),
-        }
-        if home_id is not None:
-            payload["home_id"] = home_id
-        if generation is not None:
-            payload["generation"] = generation
-        resp = self.session.post(
-            f"{self.base_url}/rest/v1/tado_sync_state",
-            headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
-            json=payload,
-            timeout=TIMEOUT,
-        )
-        resp.raise_for_status()
-
-    def upsert_zones(self, rows: list[dict[str, Any]]) -> None:
-        if not rows:
-            return
-        resp = self.session.post(
-            f"{self.base_url}/rest/v1/tado_zones",
-            params={"on_conflict": "home_id,zone_id"},
-            headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
-            json=rows,
-            timeout=TIMEOUT,
-        )
-        resp.raise_for_status()
-
-    def get_existing_dates(self, home_id: int, start_date: date, end_date: date) -> set[tuple[str, str]]:
-        resp = self.session.get(
-            f"{self.base_url}/rest/v1/tado_daily_reports",
-            params=[
-                ("home_id", f"eq.{home_id}"),
-                ("report_date", f"gte.{start_date.isoformat()}"),
-                ("report_date", f"lte.{end_date.isoformat()}"),
-                ("select", "zone_id,report_date"),
-            ],
-            timeout=TIMEOUT,
-        )
-        resp.raise_for_status()
-        return {(str(r["zone_id"]), str(r["report_date"])) for r in resp.json()}
-
-    def upsert_daily_reports(self, rows: list[dict[str, Any]]) -> None:
-        if not rows:
-            return
-        resp = self.session.post(
-            f"{self.base_url}/rest/v1/tado_daily_reports",
-            params={"on_conflict": "home_id,zone_id,report_date"},
-            headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
-            json=rows,
-            timeout=TIMEOUT,
-        )
-        resp.raise_for_status()
-
-    def create_log(self) -> int:
-        resp = self.session.post(
-            f"{self.base_url}/rest/v1/tado_sync_logs",
-            headers={"Prefer": "return=representation"},
-            json={"status": "running", "started_at": utc_now_iso()},
-            timeout=TIMEOUT,
-        )
-        resp.raise_for_status()
-        return int(resp.json()[0]["id"])
-
-    def finish_log(
-        self,
-        log_id: int,
-        status: str,
-        days_synced: int,
-        requests_used: int,
-        ratelimit_remaining: int | None,
-        generation: str | None,
-        message: str,
-    ) -> None:
-        resp = self.session.patch(
-            f"{self.base_url}/rest/v1/tado_sync_logs",
-            params={"id": f"eq.{log_id}"},
-            headers={"Prefer": "return=minimal"},
-            json={
-                "finished_at": utc_now_iso(),
-                "status": status,
-                "days_synced": days_synced,
-                "requests_used": requests_used,
-                "ratelimit_remaining": ratelimit_remaining,
-                "generation": generation,
-                "message": message[:1000],
-            },
-            timeout=TIMEOUT,
-        )
-        resp.raise_for_status()
+def b64e(raw: bytes) -> str:
+    return base64.b64encode(raw).decode("ascii")
 
 
-class TadoClient:
-    def __init__(self, access_token: str, max_requests: int) -> None:
-        self.access_token = access_token
-        self.max_requests = max_requests
-        self.requests_used = 0
-        self.ratelimit_remaining: int | None = None
-        self.session = requests.Session()
-        self.session.headers.update({"Authorization": f"Bearer {access_token}"})
+def b64d(text: str) -> bytes:
+    return base64.b64decode(text.encode("ascii"))
 
-    def _update_ratelimit(self, headers: requests.structures.CaseInsensitiveDict[str]) -> None:
-        rl = headers.get("ratelimit")
-        if not rl:
-            return
-        # Ejemplo: "perday";r=94;t=50000
-        match = re.search(r"r=(\d+)", rl)
-        if match:
-            self.ratelimit_remaining = int(match.group(1))
 
-    def can_request(self) -> bool:
-        if self.requests_used >= self.max_requests:
-            return False
-        if self.ratelimit_remaining is not None and self.ratelimit_remaining <= RATELIMIT_BUFFER:
-            return False
-        return True
+def derive_user_key(username: str, password: str, salt: bytes, iterations: int) -> bytes:
+    secret = f"{username.strip().lower()}:{password}".encode("utf-8")
+    kdf = PBKDF2HMAC(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=salt,
+        iterations=iterations,
+    )
+    return kdf.derive(secret)
 
-    def get(self, url: str) -> requests.Response:
-        if not self.can_request():
-            raise RuntimeError(
-                f"Límite de peticiones alcanzado (usadas={self.requests_used}, "
-                f"restantes_tado={self.ratelimit_remaining})."
-            )
-        resp = self.session.get(url, timeout=TIMEOUT)
-        self.requests_used += 1
-        self._update_ratelimit(resp.headers)
-        return resp
 
-    def detect_home_and_zones(self) -> tuple[int, str, list[dict[str, Any]]]:
-        me_resp = self.get(f"{TADO_V2_BASE}/me")
-        me_resp.raise_for_status()
-        homes = me_resp.json().get("homes", [])
-        if not homes:
-            raise RuntimeError("La cuenta de tado° no tiene ningún hogar asociado.")
-        home_id = int(homes[0]["id"])
+def encrypt_with_password(payload: dict[str, Any], username: str, password: str, salt: bytes | None = None) -> dict[str, Any]:
+    use_salt = salt if salt is not None else os.urandom(16)
+    iv = os.urandom(12)
+    key = derive_user_key(username, password, use_salt, PBKDF2_ITERATIONS)
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ct = AESGCM(key).encrypt(iv, raw, None)
+    return {
+        "v": 1,
+        "alg": "AES-256-GCM",
+        "kdf": "PBKDF2-SHA256",
+        "iter": PBKDF2_ITERATIONS,
+        "salt": b64e(use_salt),
+        "iv": b64e(iv),
+        "ct": b64e(ct),
+    }
 
-        home_resp = self.get(f"{TADO_V2_BASE}/homes/{home_id}")
-        raw_gen = str(home_resp.json().get("generation", "")).upper() if home_resp.ok else ""
-        generation = "x" if "LINE_X" in raw_gen or raw_gen == "X" else "v3"
-        zones: list[dict[str, Any]] = []
 
-        if generation == "v3":
-            z_resp = self.get(f"{TADO_V2_BASE}/homes/{home_id}/zones")
-            if z_resp.ok:
-                for z in z_resp.json():
-                    zones.append(
-                        {
-                            "home_id": home_id,
-                            "zone_id": str(z["id"]),
-                            "name": z["name"],
-                            "zone_type": z.get("type", "HEATING"),
-                            "generation": "v3",
-                            "is_active": True,
-                            "updated_at": utc_now_iso(),
-                        }
-                    )
-            else:
-                generation = "x"
+def decrypt_with_password(envelope: dict[str, Any], username: str, password: str) -> tuple[dict[str, Any], bytes]:
+    salt = b64d(envelope["salt"])
+    iv = b64d(envelope["iv"])
+    ct = b64d(envelope["ct"])
+    iterations = int(envelope.get("iter", PBKDF2_ITERATIONS))
+    key = derive_user_key(username, password, salt, iterations)
+    raw = AESGCM(key).decrypt(iv, ct, None)
+    return json.loads(raw.decode("utf-8")), salt
 
-        if generation == "x" or not zones:
-            r_resp = self.get(f"{TADO_HOPS_BASE}/homes/{home_id}/rooms")
-            if r_resp.ok:
-                generation = "x"
-                zones = [
-                    {
-                        "home_id": home_id,
-                        "zone_id": str(r["id"]),
-                        "name": r["name"],
-                        "zone_type": "HEATING",
-                        "generation": "x",
-                        "is_active": True,
-                        "updated_at": utc_now_iso(),
-                    }
-                    for r in r_resp.json()
-                ]
 
-        return home_id, generation, zones
+def parse_hex_key(hex_key: str) -> bytes:
+    cleaned = hex_key.strip()
+    try:
+        key = bytes.fromhex(cleaned)
+    except ValueError as exc:
+        raise ValueError("TOKEN_ENCRYPTION_KEY debe ser una cadena hexadecimal válida de 64 caracteres (32 bytes).") from exc
+    if len(key) != 32:
+        raise ValueError(f"TOKEN_ENCRYPTION_KEY debe medir exactamente 32 bytes (64 hex), tiene {len(key)} bytes.")
+    return key
 
-    def get_day_report(self, home_id: int, zone_id: str, target_date: date) -> dict[str, Any] | None:
-        url = f"{TADO_V2_BASE}/homes/{home_id}/zones/{zone_id}/dayReport?date={target_date.isoformat()}"
-        resp = self.get(url)
-        if resp.status_code == 429:
-            raise RuntimeError("tado° devolvió HTTP 429 (rate limit diario excedido).")
-        # 403 ocurre en cuentas sin AI Assist/Auto-Assist al pedir días anteriores a hoy
-        if resp.status_code in (400, 403, 404):
-            return None
-        resp.raise_for_status()
-        return resp.json()
+
+def encrypt_token_file(refresh_token: str, key: bytes) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    iv = os.urandom(12)
+    raw = json.dumps({"refresh_token": refresh_token, "updated_at": utc_now_iso()}).encode("utf-8")
+    ct = AESGCM(key).encrypt(iv, raw, None)
+    envelope = {"v": 1, "alg": "AES-256-GCM", "iv": b64e(iv), "ct": b64e(ct)}
+    TOKEN_ENC_FILE.write_text(json.dumps(envelope, indent=2) + "\n", encoding="utf-8")
+
+
+def decrypt_token_file(key: bytes) -> str | None:
+    if not TOKEN_ENC_FILE.exists():
+        return None
+    envelope = json.loads(TOKEN_ENC_FILE.read_text(encoding="utf-8"))
+    raw = AESGCM(key).decrypt(b64d(envelope["iv"]), b64d(envelope["ct"]), None)
+    return json.loads(raw.decode("utf-8")).get("refresh_token")
 
 
 def refresh_tado_token(refresh_token: str) -> tuple[str, str]:
@@ -277,20 +142,104 @@ def refresh_tado_token(refresh_token: str) -> tuple[str, str]:
     if not resp.ok:
         raise RuntimeError(
             f"No se pudo renovar el token de tado° (HTTP {resp.status_code}). "
-            "Si ha caducado o fue revocado, ejecuta 'python scripts/tado_auth.py' de nuevo."
+            "Si caducó o fue revocado, ejecuta 'python scripts/tado_auth.py' de nuevo y actualiza TADO_REFRESH_TOKEN."
         )
     data = resp.json()
     return data["access_token"], data.get("refresh_token", refresh_token)
 
 
-def parse_day_report(
-    home_id: int,
-    zone_id: str,
-    target_date: date,
-    report: dict[str, Any],
-) -> dict[str, Any]:
-    # Recortar estrictamente al día natural local [00:00, 24:00] para evitar solapamientos
-    # (tado° suele empezar dayReport a las 23:45 del día anterior)
+class TadoClient:
+    def __init__(self, access_token: str, max_requests: int) -> None:
+        self.max_requests = max_requests
+        self.requests_used = 0
+        self.ratelimit_remaining: int | None = None
+        self.session = requests.Session()
+        self.session.headers.update({"Authorization": f"Bearer {access_token}"})
+
+    def _update_ratelimit(self, headers: requests.structures.CaseInsensitiveDict[str]) -> None:
+        rl = headers.get("ratelimit")
+        if not rl:
+            return
+        match = re.search(r"r=(\d+)", rl)
+        if match:
+            self.ratelimit_remaining = int(match.group(1))
+
+    def can_request(self) -> bool:
+        if self.requests_used >= self.max_requests:
+            return False
+        if self.ratelimit_remaining is not None and self.ratelimit_remaining <= RATELIMIT_BUFFER:
+            return False
+        return True
+
+    def get(self, url: str) -> requests.Response:
+        if not self.can_request():
+            raise RuntimeError(
+                f"Límite seguro de peticiones alcanzado (usadas={self.requests_used}, "
+                f"restantes_tado={self.ratelimit_remaining})."
+            )
+        resp = self.session.get(url, timeout=TIMEOUT)
+        self.requests_used += 1
+        self._update_ratelimit(resp.headers)
+        return resp
+
+    def detect_home_and_zones(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        me_resp = self.get(f"{TADO_V2_BASE}/me")
+        me_resp.raise_for_status()
+        homes = me_resp.json().get("homes", [])
+        if not homes:
+            raise RuntimeError("La cuenta de tado° no tiene ningún hogar asociado.")
+        home_id = int(homes[0]["id"])
+        home_name = homes[0].get("name", f"Hogar {home_id}")
+
+        home_resp = self.get(f"{TADO_V2_BASE}/homes/{home_id}")
+        raw_gen = str(home_resp.json().get("generation", "")).upper() if home_resp.ok else ""
+        generation = "x" if "LINE_X" in raw_gen or raw_gen == "X" else "v3"
+        zones: list[dict[str, Any]] = []
+
+        if generation == "v3":
+            z_resp = self.get(f"{TADO_V2_BASE}/homes/{home_id}/zones")
+            if z_resp.ok:
+                zones = [
+                    {
+                        "zone_id": str(z["id"]),
+                        "name": z["name"],
+                        "zone_type": z.get("type", "HEATING"),
+                        "generation": "v3",
+                    }
+                    for z in z_resp.json()
+                ]
+            else:
+                generation = "x"
+
+        if generation == "x" or not zones:
+            r_resp = self.get(f"{TADO_HOPS_BASE}/homes/{home_id}/rooms")
+            if r_resp.ok:
+                generation = "x"
+                zones = [
+                    {
+                        "zone_id": str(r["id"]),
+                        "name": r["name"],
+                        "zone_type": "HEATING",
+                        "generation": "x",
+                    }
+                    for r in r_resp.json()
+                ]
+
+        return {"id": home_id, "name": home_name, "generation": generation}, zones
+
+    def get_day_report(self, home_id: int, zone_id: str, target_date: date) -> dict[str, Any] | None:
+        url = f"{TADO_V2_BASE}/homes/{home_id}/zones/{zone_id}/dayReport?date={target_date.isoformat()}"
+        resp = self.get(url)
+        if resp.status_code == 429:
+            raise RuntimeError("tado° devolvió HTTP 429 (rate limit diario excedido).")
+        # 403 ocurre en cuentas sin AI Assist/Auto-Assist al pedir días anteriores a hoy
+        if resp.status_code in (400, 403, 404):
+            return None
+        resp.raise_for_status()
+        return resp.json()
+
+
+def parse_day_report(zone_id: str, target_date: date, report: dict[str, Any]) -> dict[str, Any]:
     local_tz = datetime.now().astimezone().tzinfo
     day_start = datetime(target_date.year, target_date.month, target_date.day, tzinfo=local_tz)
     day_end = day_start + timedelta(days=1)
@@ -306,60 +255,38 @@ def parse_day_report(
             val = str(item.get("value", "NONE")).upper()
             if val == "NONE":
                 continue
-            start_dt = parse_iso_dt(item["from"])
-            end_dt = parse_iso_dt(item["to"])
-            if day_start and start_dt < day_start:
-                start_dt = day_start
-            if day_end and end_dt > day_end:
-                end_dt = day_end
+            start_dt = max(day_start, parse_iso_dt(item["from"]))
+            end_dt = min(day_end, parse_iso_dt(item["to"]))
             secs = int(max(0, round((end_dt - start_dt).total_seconds())))
             if secs <= 0:
                 continue
             if val == "LOW":
                 low_s += secs
-            elif val == "MEDIUM":
-                med_s += secs
             elif val == "HIGH":
                 high_s += secs
             else:
                 med_s += secs
-            compact_intervals.append(
-                {"from": start_dt.isoformat(), "to": end_dt.isoformat(), "value": val}
-            )
+            compact_intervals.append({"from": start_dt.isoformat(), "to": end_dt.isoformat(), "value": val})
     else:
-        # Fallback por si alguna zona expone heatingPower en lugar de callForHeat
         hp_intervals = ((report.get("measuredData") or {}).get("heatingPower") or {}).get("dataIntervals") or []
         for item in hp_intervals:
             pct = float((item.get("value") or {}).get("percentage", 0))
             if pct <= 0:
                 continue
-            start_dt = parse_iso_dt(item["from"])
-            end_dt = parse_iso_dt(item["to"])
-            if day_start and start_dt < day_start:
-                start_dt = day_start
-            if day_end and end_dt > day_end:
-                end_dt = day_end
+            start_dt = max(day_start, parse_iso_dt(item["from"]))
+            end_dt = min(day_end, parse_iso_dt(item["to"]))
             secs = int(max(0, round((end_dt - start_dt).total_seconds())))
             if secs <= 0:
                 continue
             if pct < 34:
-                val = "LOW"
-                low_s += secs
+                val, low_s = "LOW", low_s + secs
             elif pct < 67:
-                val = "MEDIUM"
-                med_s += secs
+                val, med_s = "MEDIUM", med_s + secs
             else:
-                val = "HIGH"
-                high_s += secs
-            compact_intervals.append(
-                {"from": start_dt.isoformat(), "to": end_dt.isoformat(), "value": val}
-            )
+                val, high_s = "HIGH", high_s + secs
+            compact_intervals.append({"from": start_dt.isoformat(), "to": end_dt.isoformat(), "value": val})
 
     total_s = min(86400, low_s + med_s + high_s)
-    low_s = min(86400, low_s)
-    med_s = min(86400, med_s)
-    high_s = min(86400, high_s)
-
     measured = report.get("measuredData") or {}
     temps = [
         float(p["value"]["celsius"])
@@ -389,13 +316,12 @@ def parse_day_report(
         return round(sum(values) / len(values), 2) if values else None
 
     return {
-        "home_id": home_id,
         "zone_id": zone_id,
         "report_date": target_date.isoformat(),
         "heating_seconds": total_s,
-        "low_seconds": low_s,
-        "medium_seconds": med_s,
-        "high_seconds": high_s,
+        "low_seconds": min(86400, low_s),
+        "medium_seconds": min(86400, med_s),
+        "high_seconds": min(86400, high_s),
         "avg_inside_temp": avg_or_none(temps),
         "min_inside_temp": round(min(temps), 2) if temps else None,
         "max_inside_temp": round(max(temps), 2) if temps else None,
@@ -407,123 +333,138 @@ def parse_day_report(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Sincroniza informes diarios de tado° a Supabase.")
+    parser = argparse.ArgumentParser(description="Sincroniza informes diarios de tado° en JSON cifrado AES-256-GCM.")
     parser.add_argument("--days-back", type=int, default=int(os.getenv("DAYS_BACK", "1")))
     parser.add_argument("--max-requests", type=int, default=int(os.getenv("MAX_REQUESTS_PER_RUN", "40")))
     parser.add_argument("--force", action="store_true", default=os.getenv("FORCE_SYNC", "false").lower() == "true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    supa_url = os.getenv("SUPABASE_URL", "").strip()
-    supa_key = (os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
-    if not supa_url or not supa_key:
-        print("ERROR: Define SUPABASE_URL y SUPABASE_SECRET_KEY.", file=sys.stderr)
+    dash_user = os.getenv("DASHBOARD_USER", "diego").strip().lower()
+    dash_pass = os.getenv("DASHBOARD_PASSWORD", "")
+    prev_pass = os.getenv("PREV_DASHBOARD_PASSWORD", "")
+    token_key_hex = os.getenv("TOKEN_ENCRYPTION_KEY", "")
+
+    if not dash_pass:
+        print("ERROR: Define DASHBOARD_PASSWORD.", file=sys.stderr)
+        return 1
+    if not token_key_hex and not args.dry_run:
+        print("ERROR: Define TOKEN_ENCRYPTION_KEY (64 caracteres hex / 256 bits).", file=sys.stderr)
         return 1
 
-    sb = SupabaseClient(supa_url, supa_key)
-    log_id: int | None = None
-    tado: TadoClient | None = None
-    generation: str | None = None
-    rows_to_upsert: list[dict[str, Any]] = []
+    token_key = parse_hex_key(token_key_hex) if token_key_hex else None
 
-    try:
-        if not args.dry_run:
-            log_id = sb.create_log()
+    # 1. Cargar refresh_token (preferencia: token.enc.json > env TADO_REFRESH_TOKEN > .tado_token.local)
+    current_refresh: str | None = None
+    if token_key and TOKEN_ENC_FILE.exists():
+        try:
+            current_refresh = decrypt_token_file(token_key)
+        except InvalidTag:
+            print("AVISO: No se pudo descifrar data/token.enc.json con TOKEN_ENCRYPTION_KEY; probando TADO_REFRESH_TOKEN.", file=sys.stderr)
 
-        state = sb.get_sync_state()
-        current_refresh = (state or {}).get("refresh_token") or os.getenv("TADO_REFRESH_TOKEN", "").strip()
-        if not current_refresh:
-            raise RuntimeError(
-                "No hay refresh_token en Supabase ni en TADO_REFRESH_TOKEN. "
-                "Ejecuta 'python scripts/tado_auth.py' primero."
-            )
+    if not current_refresh:
+        current_refresh = os.getenv("TADO_REFRESH_TOKEN", "").strip() or None
+    if not current_refresh and LOCAL_TOKEN_FILE.exists():
+        current_refresh = LOCAL_TOKEN_FILE.read_text(encoding="utf-8").strip() or None
+    if not current_refresh:
+        print("ERROR: No se encontró refresh_token. Ejecuta 'python scripts/tado_auth.py' primero.", file=sys.stderr)
+        return 1
 
-        access_token, new_refresh = refresh_tado_token(current_refresh)
-        # Guardar inmediatamente el token rotado para no perderlo si algo falla después
-        if not args.dry_run:
-            sb.save_sync_state(
-                new_refresh,
-                home_id=(state or {}).get("home_id"),
-                generation=(state or {}).get("generation"),
-            )
+    # 2. Renovar y guardar INMEDIATAMENTE el refresh_token rotado
+    access_token, new_refresh = refresh_tado_token(current_refresh)
+    if not args.dry_run and token_key:
+        encrypt_token_file(new_refresh, token_key)
+    if LOCAL_TOKEN_FILE.exists() and not os.getenv("GITHUB_ACTIONS"):
+        LOCAL_TOKEN_FILE.write_text(new_refresh, encoding="utf-8")
 
-        tado = TadoClient(access_token, max_requests=max(5, args.max_requests))
-        home_id, generation, zones = tado.detect_home_and_zones()
-
-        if not args.dry_run:
-            sb.save_sync_state(new_refresh, home_id=home_id, generation=generation)
-            sb.upsert_zones(zones)
-
-        heating_zones = [z for z in zones if z["zone_type"] == "HEATING"] or zones
-        today = date.today()
-        start_date = today - timedelta(days=max(1, args.days_back) - 1)
-        existing = set() if args.force else sb.get_existing_dates(home_id, start_date, today)
-        always_refresh_dates = {today.isoformat(), (today - timedelta(days=1)).isoformat()}
-
-        # Recorrer del día más reciente hacia atrás (útil para backfill progresivo sin exceder rate limit)
-        stopped_early = False
-        missing_reports = 0
-        for offset in range(max(1, args.days_back)):
-            target_date = today - timedelta(days=offset)
-            d_str = target_date.isoformat()
-            for zone in heating_zones:
-                zid = zone["zone_id"]
-                if (zid, d_str) in existing and d_str not in always_refresh_dates:
-                    continue
-                if not tado.can_request():
-                    stopped_early = True
-                    break
-                report = tado.get_day_report(home_id, zid, target_date)
-                if report is None:
-                    missing_reports += 1
-                    continue
-                rows_to_upsert.append(parse_day_report(home_id, zid, target_date, report))
-            if stopped_early:
-                break
-
-        if not args.dry_run and rows_to_upsert:
-            sb.upsert_daily_reports(rows_to_upsert)
-
-        status = "partial" if stopped_early else "ok"
-        msg = (
-            f"Sincronizados {len(rows_to_upsert)} registros ({len(heating_zones)} zonas, "
-            f"gen={generation}, req={tado.requests_used}"
-            + (f", cuota_restante={tado.ratelimit_remaining}" if tado.ratelimit_remaining is not None else "")
-            + (f", sin_datos={missing_reports}" if missing_reports else "")
-            + (", detenido_por_limite_seguro" if stopped_early else "")
-            + ")."
-        )
-        print(msg)
-
-        if log_id is not None:
-            sb.finish_log(
-                log_id,
-                status=status,
-                days_synced=len(rows_to_upsert),
-                requests_used=tado.requests_used,
-                ratelimit_remaining=tado.ratelimit_remaining,
-                generation=generation,
-                message=msg,
-            )
-        return 0
-
-    except Exception as exc:
-        err_msg = str(exc)
-        print(f"ERROR: {err_msg}", file=sys.stderr)
-        if log_id is not None:
-            try:
-                sb.finish_log(
-                    log_id,
-                    status="error",
-                    days_synced=len(rows_to_upsert),
-                    requests_used=tado.requests_used if tado else 0,
-                    ratelimit_remaining=tado.ratelimit_remaining if tado else None,
-                    generation=generation,
-                    message=err_msg,
+    # 3. Cargar histórico previo si existe data/tado.enc.json
+    dataset: dict[str, Any] = {"home": {}, "zones": [], "reports": [], "last_sync": {}}
+    reuse_salt: bytes | None = None
+    if DATA_ENC_FILE.exists():
+        envelope = json.loads(DATA_ENC_FILE.read_text(encoding="utf-8"))
+        try:
+            dataset, reuse_salt = decrypt_with_password(envelope, dash_user, dash_pass)
+        except InvalidTag:
+            if prev_pass:
+                dataset, _ = decrypt_with_password(envelope, dash_user, prev_pass)
+                reuse_salt = None  # Nueva contraseña -> nuevo salt
+                print("Histórico descifrado con PREV_DASHBOARD_PASSWORD; se re-cifrará con la nueva contraseña.")
+            else:
+                print(
+                    "ERROR: No se pudo descifrar data/tado.enc.json con DASHBOARD_PASSWORD. "
+                    "Si cambiaste la contraseña, define temporalmente PREV_DASHBOARD_PASSWORD.",
+                    file=sys.stderr,
                 )
-            except Exception:
-                pass
-        return 1
+                return 1
+
+    # 4. Consultar tado°
+    tado = TadoClient(access_token, max_requests=max(5, args.max_requests))
+    home, zones = tado.detect_home_and_zones()
+    heating_zones = [z for z in zones if z["zone_type"] == "HEATING"] or zones
+
+    reports_map: dict[tuple[str, str], dict[str, Any]] = {
+        (str(r["zone_id"]), str(r["report_date"])): r for r in dataset.get("reports", [])
+    }
+
+    today = date.today()
+    always_refresh = {today.isoformat(), (today - timedelta(days=1)).isoformat()}
+    days_synced = 0
+    missing = 0
+    stopped_early = False
+
+    for offset in range(max(1, args.days_back)):
+        target_date = today - timedelta(days=offset)
+        d_str = target_date.isoformat()
+        for zone in heating_zones:
+            zid = zone["zone_id"]
+            if (zid, d_str) in reports_map and d_str not in always_refresh and not args.force:
+                continue
+            if not tado.can_request():
+                stopped_early = True
+                break
+            report = tado.get_day_report(home["id"], zid, target_date)
+            if report is None:
+                missing += 1
+                continue
+            reports_map[(zid, d_str)] = parse_day_report(zid, target_date, report)
+            days_synced += 1
+        if stopped_early:
+            break
+
+    status = "partial" if stopped_early else "ok"
+    sorted_reports = sorted(reports_map.values(), key=lambda r: (r["report_date"], r["zone_id"]), reverse=True)
+    msg = (
+        f"Sincronizados {days_synced} registros ({len(heating_zones)} zonas, "
+        f"gen={home['generation']}, req={tado.requests_used}"
+        + (f", cuota_restante={tado.ratelimit_remaining}" if tado.ratelimit_remaining is not None else "")
+        + (f", no_disponibles={missing}" if missing else "")
+        + (", detenido_por_limite_seguro" if stopped_early else "")
+        + ")."
+    )
+
+    dataset = {
+        "updated_at": utc_now_iso(),
+        "home": home,
+        "zones": sorted(zones, key=lambda z: z["name"]),
+        "reports": sorted_reports,
+        "last_sync": {
+            "finished_at": utc_now_iso(),
+            "status": status,
+            "days_synced": days_synced,
+            "requests_used": tado.requests_used,
+            "ratelimit_remaining": tado.ratelimit_remaining,
+            "generation": home["generation"],
+            "message": msg,
+        },
+    }
+
+    if not args.dry_run:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        enc_envelope = encrypt_with_password(dataset, dash_user, dash_pass, salt=reuse_salt)
+        DATA_ENC_FILE.write_text(json.dumps(enc_envelope, separators=(",", ":")) + "\n", encoding="utf-8")
+
+    print(msg)
+    return 0
 
 
 if __name__ == "__main__":

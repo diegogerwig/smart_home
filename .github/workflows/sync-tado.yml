@@ -1,4 +1,4 @@
-name: Sync tado° to Supabase
+name: Sync tado° (encrypted)
 
 on:
   schedule:
@@ -14,18 +14,18 @@ on:
         default: "1"
         type: string
       max_requests:
-        description: "Máximo de peticiones a tado° en esta ejecución (límite seguro: 40)"
+        description: "Máximo de peticiones a tado° en esta ejecución"
         required: false
         default: "40"
         type: string
       force:
-        description: "Recalcular días ya guardados en Supabase"
+        description: "Recalcular días ya guardados"
         required: false
         default: false
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: sync-tado
@@ -37,8 +37,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TZ: Europe/Madrid
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      DASHBOARD_USER: ${{ vars.DASHBOARD_USER || 'diego' }}
+      DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+      PREV_DASHBOARD_PASSWORD: ${{ secrets.PREV_DASHBOARD_PASSWORD }}
+      TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
       TADO_REFRESH_TOKEN: ${{ secrets.TADO_REFRESH_TOKEN }}
       DAYS_BACK: ${{ github.event.inputs.days_back || '1' }}
       MAX_REQUESTS_PER_RUN: ${{ github.event.inputs.max_requests || '40' }}
@@ -59,4 +61,19 @@ jobs:
         run: pip install --no-cache-dir -r scripts/requirements.txt
 
       - name: Run tado° sync
+        id: sync
         run: python scripts/sync_tado.py
+
+      - name: Commit encrypted data & rotated token
+        # Se ejecuta siempre para persistir data/token.enc.json aunque dayReport falle después
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/tado.enc.json data/token.enc.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): sync encrypted tado° report ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git push
+          else
+            echo "No encrypted data changes to commit."
+          fi

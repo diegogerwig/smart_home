@@ -5,16 +5,16 @@ Uso:
     python scripts/tado_auth.py
 
 Detecta automáticamente tu hogar, si usas tado° V3+ o tado° X, lista tus zonas
-y comprueba si el endpoint dayReport responde correctamente.
+y guarda el refresh_token en .tado_token.local (ignorado por Git).
 """
 
 from __future__ import annotations
 
-import os
+import pathlib
 import sys
 import time
 import webbrowser
-from datetime import date, timedelta
+from datetime import date
 
 import requests
 
@@ -24,37 +24,7 @@ TOKEN_URL = "https://login.tado.com/oauth2/token"
 TADO_V2_BASE = "https://my.tado.com/api/v2"
 TADO_HOPS_BASE = "https://hops.tado.com"
 TIMEOUT = 30
-
-
-def supabase_headers(secret_key: str) -> dict[str, str]:
-    """Construye cabeceras válidas tanto para sb_secret_... como para JWT legacy."""
-    headers = {
-        "apikey": secret_key,
-        "Content-Type": "application/json",
-    }
-    if not secret_key.startswith("sb_"):
-        headers["Authorization"] = f"Bearer {secret_key}"
-    return headers
-
-
-def save_token_to_supabase(
-    supabase_url: str,
-    secret_key: str,
-    refresh_token: str,
-    home_id: int | None,
-    generation: str,
-) -> None:
-    url = f"{supabase_url.rstrip('/')}/rest/v1/tado_sync_state"
-    headers = supabase_headers(secret_key)
-    headers["Prefer"] = "resolution=merge-duplicates,return=minimal"
-    payload = {
-        "key": "default",
-        "refresh_token": refresh_token,
-        "home_id": home_id,
-        "generation": generation,
-    }
-    resp = requests.post(url, headers=headers, json=payload, timeout=TIMEOUT)
-    resp.raise_for_status()
+LOCAL_TOKEN_FILE = pathlib.Path(".tado_token.local")
 
 
 def run_device_flow() -> dict:
@@ -116,10 +86,7 @@ def run_device_flow() -> dict:
 
 def detect_home_and_zones(access_token: str) -> tuple[int, str, list[dict]]:
     headers = {"Authorization": f"Bearer {access_token}"}
-
-    me_resp = requests.get(f"{TADO_V2_BASE}/me", headers=headers, timeout=TIMEOUT)
-    me_resp.raise_for_status()
-    me = me_resp.json()
+    me = requests.get(f"{TADO_V2_BASE}/me", headers=headers, timeout=TIMEOUT).json()
     homes = me.get("homes", [])
     if not homes:
         raise RuntimeError("No se encontró ningún hogar asociado a esta cuenta de tado°.")
@@ -129,17 +96,14 @@ def detect_home_and_zones(access_token: str) -> tuple[int, str, list[dict]]:
     print(f"Hogar detectado: {home_name} (ID: {home_id})")
 
     home_resp = requests.get(f"{TADO_V2_BASE}/homes/{home_id}", headers=headers, timeout=TIMEOUT)
-    home_info = home_resp.json() if home_resp.ok else {}
-    raw_gen = str(home_info.get("generation", "")).upper()
-
+    raw_gen = str(home_resp.json().get("generation", "")).upper() if home_resp.ok else ""
     generation = "x" if "LINE_X" in raw_gen or raw_gen == "X" else "v3"
     zones: list[dict] = []
 
     if generation == "v3":
         z_resp = requests.get(f"{TADO_V2_BASE}/homes/{home_id}/zones", headers=headers, timeout=TIMEOUT)
         if z_resp.ok:
-            for z in z_resp.json():
-                zones.append({"id": str(z["id"]), "name": z["name"], "type": z.get("type", "HEATING")})
+            zones = [{"id": str(z["id"]), "name": z["name"], "type": z.get("type", "HEATING")} for z in z_resp.json()]
         else:
             generation = "x"
 
@@ -147,9 +111,7 @@ def detect_home_and_zones(access_token: str) -> tuple[int, str, list[dict]]:
         r_resp = requests.get(f"{TADO_HOPS_BASE}/homes/{home_id}/rooms", headers=headers, timeout=TIMEOUT)
         if r_resp.ok:
             generation = "x"
-            zones = []
-            for r in r_resp.json():
-                zones.append({"id": str(r["id"]), "name": r["name"], "type": "HEATING"})
+            zones = [{"id": str(r["id"]), "name": r["name"], "type": "HEATING"} for r in r_resp.json()]
 
     return home_id, generation, zones
 
@@ -164,51 +126,32 @@ def main() -> int:
     access_token = tokens["access_token"]
     refresh_token = tokens.get("refresh_token")
     if not refresh_token:
-        print("ERROR: tado° no devolvió refresh_token (verifica scope offline_access).", file=sys.stderr)
+        print("ERROR: tado° no devolvió refresh_token.", file=sys.stderr)
         return 1
 
-    print("Autorización completada correctamente.\n")
+    LOCAL_TOKEN_FILE.write_text(refresh_token, encoding="utf-8")
+    print(f"Autorización completada. Token guardado en {LOCAL_TOKEN_FILE} (ignorado por Git).\n")
 
     home_id, generation, zones = detect_home_and_zones(access_token)
-    gen_label = "tado° X (Thread/Matter)" if generation == "x" else "tado° V3+ (API v2)"
-    print(f"Generación detectada: {gen_label}")
-    print(f"Zonas encontradas ({len(zones)}):")
+    print(f"Generación detectada: {'tado° X (Thread/Matter)' if generation == 'x' else 'tado° V3+ (API v2)'}")
     for z in zones:
         print(f"  - [{z['id']}] {z['name']} ({z['type']})")
 
-    # Comprobar rápidamente dayReport de hoy en la primera zona de calefacción
     heating_zones = [z for z in zones if z.get("type") == "HEATING"] or zones
     if heating_zones:
         today_str = date.today().isoformat()
-        sample_zone = heating_zones[0]
-        test_url = f"{TADO_V2_BASE}/homes/{home_id}/zones/{sample_zone['id']}/dayReport?date={today_str}"
+        sample = heating_zones[0]
         test_resp = requests.get(
-            test_url,
+            f"{TADO_V2_BASE}/homes/{home_id}/zones/{sample['id']}/dayReport?date={today_str}",
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=TIMEOUT,
         )
-        print(f"\nPrueba dayReport ({sample_zone['name']}, {today_str}): HTTP {test_resp.status_code}")
-        rl = test_resp.headers.get("ratelimit") or test_resp.headers.get("RateLimit")
+        print(f"\nPrueba dayReport ({sample['name']}, {today_str}): HTTP {test_resp.status_code}")
+        rl = test_resp.headers.get("ratelimit")
         if rl:
             print(f"RateLimit reportado por tado°: {rl}")
-        if not test_resp.ok:
-            print(
-                "AVISO: dayReport no devolvió 200. Si tu instalación es tado° X, es posible "
-                "que tado° limite este endpoint en la nube (ver README)."
-            )
 
-    print("\n=== TADO_REFRESH_TOKEN ===")
-    print("Guárdalo en GitHub -> Settings -> Secrets and variables -> Actions -> TADO_REFRESH_TOKEN")
-    print("(NUNCA lo subas a un archivo del repositorio ni lo compartas):\n")
-    print(refresh_token)
-    print("\n==========================")
-
-    supa_url = os.getenv("SUPABASE_URL", "").strip()
-    supa_key = (os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
-    if supa_url and supa_key:
-        save_token_to_supabase(supa_url, supa_key, refresh_token, home_id, generation)
-        print("\nTambién se guardó el refresh_token directamente en Supabase (public.tado_sync_state).")
-
+    print("\nGuarda el contenido de .tado_token.local en GitHub Secret -> TADO_REFRESH_TOKEN.")
     return 0
 
 

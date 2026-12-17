@@ -1,17 +1,18 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
 import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
 
 const ZONE_COLORS = ["#f97316", "#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#fb7185"];
-const LS_URL_KEY = "smart_home_supabase_url";
-const LS_ANON_KEY = "smart_home_supabase_key";
+const STORAGE_KEY = "smart_home_tado_key_v1";
+const DATA_URL = "./data/tado.enc.json";
 
 const $ = (id) => document.getElementById(id);
 
 const state = {
-  supabase: null,
-  session: null,
+  aesKey: null,
+  remember: false,
+  home: {},
   zones: [],
   reports: [],
+  lastSync: null,
   selectedZones: new Set(),
   preset: "30",
   groupBy: "day",
@@ -32,7 +33,7 @@ function escapeHtml(str) {
 }
 
 function showView(name) {
-  for (const id of ["view-setup", "view-login", "view-unauthorized", "view-dashboard"]) {
+  for (const id of ["view-login", "view-nodata", "view-dashboard"]) {
     $(id).classList.toggle("hidden", id !== `view-${name}`);
   }
 }
@@ -45,6 +46,62 @@ function showToast(message) {
   showToast._t = setTimeout(() => el.classList.add("hidden"), 3200);
 }
 
+// --- Web Crypto helpers (AES-256-GCM + PBKDF2-SHA256) ---
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function bytesToB64(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+async function deriveKey(username, password, saltBytes, iterations) {
+  const enc = new TextEncoder();
+  const secret = enc.encode(`${username.trim().toLowerCase()}:${password}`);
+  const baseKey = await crypto.subtle.importKey("raw", secret, "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: saltBytes, iterations, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["decrypt"]
+  );
+}
+
+async function exportKeyB64(aesKey) {
+  const raw = await crypto.subtle.exportKey("raw", aesKey);
+  return bytesToB64(new Uint8Array(raw));
+}
+
+async function importKeyB64(b64) {
+  return crypto.subtle.importKey("raw", b64ToBytes(b64), { name: "AES-GCM" }, false, ["decrypt"]);
+}
+
+async function fetchEnvelope() {
+  const resp = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
+  if (resp.status === 404) return null;
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} al descargar datos`);
+  return resp.json();
+}
+
+async function decryptEnvelope(envelope, aesKey) {
+  const iv = b64ToBytes(envelope.iv);
+  const ct = b64ToBytes(envelope.ct);
+  const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ct);
+  return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+
+function clearSavedKey() {
+  sessionStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+// --- Formato y fechas ---
 function fmtHours(seconds) {
   const s = Math.max(0, Math.round(seconds || 0));
   const h = Math.floor(s / 3600);
@@ -75,13 +132,6 @@ function isoDate(d) {
 function getZoneColor(zoneId) {
   const idx = state.zones.findIndex((z) => z.zone_id === zoneId);
   return ZONE_COLORS[(idx >= 0 ? idx : 0) % ZONE_COLORS.length];
-}
-
-function getConfig() {
-  const cfg = window.SMART_HOME_CONFIG || {};
-  const url = (cfg.SUPABASE_URL || localStorage.getItem(LS_URL_KEY) || "").trim();
-  const key = (cfg.SUPABASE_PUBLISHABLE_KEY || localStorage.getItem(LS_ANON_KEY) || "").trim();
-  return { url, key };
 }
 
 function applyPreset(preset) {
@@ -118,7 +168,7 @@ function getBucketKey(dateStr) {
   if (state.groupBy === "month") return dateStr.slice(0, 7);
   if (state.groupBy === "week") {
     const d = new Date(`${dateStr}T12:00:00`);
-    const day = (d.getDay() + 6) % 7; // lunes = 0
+    const day = (d.getDay() + 6) % 7;
     d.setDate(d.getDate() - day);
     return isoDate(d);
   }
@@ -134,6 +184,7 @@ function getFilteredReports() {
   );
 }
 
+// --- Renderizado ---
 function renderZoneChips() {
   const container = $("zone-chips");
   container.innerHTML = "";
@@ -228,9 +279,6 @@ function renderZoneCards(rows) {
       const s = byZone.get(z.zone_id) || { total: 0, low: 0, med: 0, high: 0, temps: [] };
       const share = ((s.total / totalAll) * 100).toFixed(1);
       const t = s.total || 1;
-      const pLow = (s.low / t) * 100;
-      const pMed = (s.med / t) * 100;
-      const pHigh = (s.high / t) * 100;
       const avgT = s.temps.length ? s.temps.reduce((a, b) => a + b, 0) / s.temps.length : null;
       return `
         <div class="zone-card">
@@ -242,9 +290,9 @@ function renderZoneCards(rows) {
             <span class="mono">${fmtHours(s.total)}</span>
           </div>
           <div class="bar-track" title="Baja / Media / Alta">
-            <span class="bar-seg" style="width:${pLow}%;background:var(--low)"></span>
-            <span class="bar-seg" style="width:${pMed}%;background:var(--med)"></span>
-            <span class="bar-seg" style="width:${pHigh}%;background:var(--high)"></span>
+            <span class="bar-seg" style="width:${(s.low / t) * 100}%;background:var(--low)"></span>
+            <span class="bar-seg" style="width:${(s.med / t) * 100}%;background:var(--med)"></span>
+            <span class="bar-seg" style="width:${(s.high / t) * 100}%;background:var(--high)"></span>
           </div>
           <div class="zone-card-head small muted">
             <span>${fmtDecHours(s.total)} h (${share}%)</span>
@@ -301,9 +349,8 @@ function renderMainChart(rows) {
       maintainAspectRatio: false,
       onClick: (_evt, elements) => {
         if (elements.length && state.groupBy === "day") {
-          const clickedDate = buckets[elements[0].index];
-          state.timelineDate = clickedDate;
-          $("timeline-date").value = clickedDate;
+          state.timelineDate = buckets[elements[0].index];
+          $("timeline-date").value = state.timelineDate;
           renderTimeline();
         }
       },
@@ -329,33 +376,28 @@ function renderMainChart(rows) {
 
 function renderDonutChart(rows) {
   const activeZones = state.zones.filter((z) => state.selectedZones.has(z.zone_id));
-  const labels = activeZones.map((z) => z.name);
-  const colors = activeZones.map((z) => getZoneColor(z.zone_id));
-  const data = activeZones.map((z) =>
-    Number(
-      (
-        rows
-          .filter((r) => r.zone_id === z.zone_id)
-          .reduce((a, r) => a + r.heating_seconds, 0) / 3600
-      ).toFixed(2)
-    )
-  );
-
   state.charts.donut?.destroy();
   state.charts.donut = new Chart($("chart-donut"), {
     type: "doughnut",
-    data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+    data: {
+      labels: activeZones.map((z) => z.name),
+      datasets: [
+        {
+          data: activeZones.map((z) =>
+            Number((rows.filter((r) => r.zone_id === z.zone_id).reduce((a, r) => a + r.heating_seconds, 0) / 3600).toFixed(2))
+          ),
+          backgroundColor: activeZones.map((z) => getZoneColor(z.zone_id)),
+          borderWidth: 0,
+        },
+      ],
+    },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       cutout: "66%",
       plugins: {
         legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 12 } },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => `${ctx.label}: ${fmtHours(ctx.parsed * 3600)}`,
-          },
-        },
+        tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${fmtHours(ctx.parsed * 3600)}` } },
       },
     },
   });
@@ -363,22 +405,6 @@ function renderDonutChart(rows) {
 
 function renderTempChart(rows) {
   const buckets = [...new Set(rows.map((r) => getBucketKey(r.report_date)))].sort();
-  const hours = buckets.map((b) =>
-    Number(
-      (
-        rows
-          .filter((r) => getBucketKey(r.report_date) === b)
-          .reduce((a, r) => a + r.heating_seconds, 0) / 3600
-      ).toFixed(2)
-    )
-  );
-  const outTemp = buckets.map((b) => {
-    const vals = rows
-      .filter((r) => getBucketKey(r.report_date) === b && r.avg_outside_temp != null)
-      .map((r) => Number(r.avg_outside_temp));
-    return vals.length ? Number((vals.reduce((a, c) => a + c, 0) / vals.length).toFixed(1)) : null;
-  });
-
   state.charts.temp?.destroy();
   state.charts.temp = new Chart($("chart-temp"), {
     data: {
@@ -387,7 +413,9 @@ function renderTempChart(rows) {
         {
           type: "bar",
           label: "Horas calefacción",
-          data: hours,
+          data: buckets.map((b) =>
+            Number((rows.filter((r) => getBucketKey(r.report_date) === b).reduce((a, r) => a + r.heating_seconds, 0) / 3600).toFixed(2))
+          ),
           backgroundColor: "rgba(249, 115, 22, 0.55)",
           borderRadius: 4,
           yAxisID: "y",
@@ -395,7 +423,12 @@ function renderTempChart(rows) {
         {
           type: "line",
           label: "Temp. exterior (°C)",
-          data: outTemp,
+          data: buckets.map((b) => {
+            const vals = rows
+              .filter((r) => getBucketKey(r.report_date) === b && r.avg_outside_temp != null)
+              .map((r) => Number(r.avg_outside_temp));
+            return vals.length ? Number((vals.reduce((a, c) => a + c, 0) / vals.length).toFixed(1)) : null;
+          }),
           borderColor: "#38bdf8",
           backgroundColor: "#38bdf8",
           tension: 0.3,
@@ -410,16 +443,8 @@ function renderTempChart(rows) {
       plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 12 } } },
       scales: {
         x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
-        y: {
-          position: "left",
-          ticks: { color: "#94a3b8", callback: (v) => `${v}h` },
-          grid: { color: "rgba(255,255,255,0.06)" },
-        },
-        y1: {
-          position: "right",
-          ticks: { color: "#38bdf8", callback: (v) => `${v}°` },
-          grid: { drawOnChartArea: false },
-        },
+        y: { position: "left", ticks: { color: "#94a3b8", callback: (v) => `${v}h` }, grid: { color: "rgba(255,255,255,0.06)" } },
+        y1: { position: "right", ticks: { color: "#38bdf8", callback: (v) => `${v}°` }, grid: { drawOnChartArea: false } },
       },
     },
   });
@@ -453,8 +478,7 @@ function renderTimeline() {
           const tTo = new Date(e).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
           const mins = Math.round((e - s) / 60000);
           const lvlLabel = lvl === "LOW" ? "Baja" : lvl === "HIGH" ? "Alta" : "Media";
-          const title = `${tFrom}–${tTo} (${mins} min) · ${lvlLabel}`;
-          return `<span class="timeline-block ${lvl}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%" title="${escapeHtml(title)}"></span>`;
+          return `<span class="timeline-block ${lvl}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%" title="${escapeHtml(`${tFrom}–${tTo} (${mins} min) · ${lvlLabel}`)}"></span>`;
         })
         .join("");
 
@@ -481,18 +505,15 @@ function renderTimeline() {
 
 function renderTable(rows) {
   const zoneMap = new Map(state.zones.map((z) => [z.zone_id, z.name]));
-  const sorted = [...rows].sort((a, b) =>
-    b.report_date.localeCompare(a.report_date) ||
-    (zoneMap.get(a.zone_id) || "").localeCompare(zoneMap.get(b.zone_id) || "")
+  const sorted = [...rows].sort(
+    (a, b) => b.report_date.localeCompare(a.report_date) || (zoneMap.get(a.zone_id) || "").localeCompare(zoneMap.get(b.zone_id) || "")
   );
 
   $("detail-tbody").innerHTML = sorted
     .map((r) => {
       const zName = zoneMap.get(r.zone_id) || r.zone_id;
       const tempRange =
-        r.avg_inside_temp != null
-          ? `${Number(r.avg_inside_temp).toFixed(1)}° (${r.min_inside_temp ?? "—"} / ${r.max_inside_temp ?? "—"})`
-          : "—";
+        r.avg_inside_temp != null ? `${Number(r.avg_inside_temp).toFixed(1)}° (${r.min_inside_temp ?? "—"} / ${r.max_inside_temp ?? "—"})` : "—";
       return `
         <tr>
           <td class="mono" style="text-align:left">${escapeHtml(r.report_date)}</td>
@@ -512,8 +533,7 @@ function renderTable(rows) {
 
 function renderDashboard() {
   const rows = getFilteredReports();
-  const isEmpty = rows.length === 0;
-  $("empty-state").classList.toggle("hidden", !isEmpty);
+  $("empty-state").classList.toggle("hidden", rows.length > 0);
   renderKpis(rows);
   renderZoneCards(rows);
   renderMainChart(rows);
@@ -523,40 +543,61 @@ function renderDashboard() {
   renderTable(rows);
 }
 
+function applyDataset(data) {
+  state.home = data.home || {};
+  state.zones = data.zones || [];
+  state.reports = data.reports || [];
+  state.lastSync = data.last_sync || null;
+
+  if (state.home.name) {
+    $("home-title").textContent = `${state.home.name} · tado°`;
+  }
+
+  if (state.selectedZones.size === 0) {
+    state.zones.forEach((z) => state.selectedZones.add(z.zone_id));
+  }
+
+  const gen = state.home.generation || state.lastSync?.generation;
+  const badge = $("badge-gen");
+  if (gen === "v3" || gen === "x") {
+    badge.textContent = gen === "x" ? "tado° X" : "tado° V3+";
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
+  }
+
+  if (state.lastSync?.finished_at) {
+    const when = new Date(state.lastSync.finished_at).toLocaleString("es-ES", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const rl = state.lastSync.ratelimit_remaining != null ? ` · cuota ${state.lastSync.ratelimit_remaining}` : "";
+    $("sync-status").textContent = `Última sync: ${when} (${state.lastSync.status})${rl}`;
+  } else {
+    $("sync-status").textContent = "Sin sincronizaciones registradas";
+  }
+
+  applyPreset(state.preset);
+  if (!state.timelineDate || !state.reports.some((r) => r.report_date === state.timelineDate)) {
+    state.timelineDate = state.reports[0]?.report_date || isoDate(new Date());
+    $("timeline-date").value = state.timelineDate;
+  }
+
+  showView("dashboard");
+  renderZoneChips();
+  renderDashboard();
+}
+
 function exportCsv() {
   const rows = getFilteredReports();
   const zoneMap = new Map(state.zones.map((z) => [z.zone_id, z.name]));
-  const header = [
-    "fecha",
-    "circuito",
-    "horas_total",
-    "horas_baja",
-    "horas_media",
-    "horas_alta",
-    "temp_int_media",
-    "temp_int_min",
-    "temp_int_max",
-    "humedad_media",
-    "temp_ext_media",
-  ];
+  const header = ["fecha", "circuito", "horas_total", "horas_baja", "horas_media", "horas_alta", "temp_int_media", "temp_int_min", "temp_int_max", "humedad_media", "temp_ext_media"];
   const lines = [header.join(",")];
   for (const r of rows) {
     const zName = `"${String(zoneMap.get(r.zone_id) || r.zone_id).replaceAll('"', '""')}"`;
-    lines.push(
-      [
-        r.report_date,
-        zName,
-        fmtDecHours(r.heating_seconds),
-        fmtDecHours(r.low_seconds),
-        fmtDecHours(r.medium_seconds),
-        fmtDecHours(r.high_seconds),
-        r.avg_inside_temp ?? "",
-        r.min_inside_temp ?? "",
-        r.max_inside_temp ?? "",
-        r.avg_humidity ?? "",
-        r.avg_outside_temp ?? "",
-      ].join(",")
-    );
+    lines.push([r.report_date, zName, fmtDecHours(r.heating_seconds), fmtDecHours(r.low_seconds), fmtDecHours(r.medium_seconds), fmtDecHours(r.high_seconds), r.avg_inside_temp ?? "", r.min_inside_temp ?? "", r.max_inside_temp ?? "", r.avg_humidity ?? "", r.avg_outside_temp ?? ""].join(","));
   }
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
@@ -566,143 +607,72 @@ function exportCsv() {
   URL.revokeObjectURL(a.href);
 }
 
-async function loadData() {
-  const { data: userRes } = await state.supabase.auth.getUser();
-  const user = userRes?.user;
-  if (!user) {
-    showView("login");
-    return;
-  }
-
-  // Verificar pertenencia explícita a home_members
-  const { data: member, error: memberErr } = await state.supabase
-    .from("home_members")
-    .select("user_id, role")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (memberErr || !member) {
-    $("unauth-sql").textContent =
-      `insert into public.home_members (user_id, role)\nvalues ('${user.id}', 'owner')\non conflict (user_id) do nothing;`;
-    showView("unauthorized");
-    return;
-  }
-
-  showView("dashboard");
+async function refreshData() {
+  if (!state.aesKey) return showView("login");
   $("btn-refresh").disabled = true;
-
   try {
-    const [zonesRes, reportsRes, logsRes] = await Promise.all([
-      state.supabase.from("tado_zones").select("*").order("name"),
-      state.supabase
-        .from("tado_daily_reports")
-        .select("*")
-        .order("report_date", { ascending: false })
-        .limit(3650),
-      state.supabase
-        .from("tado_sync_logs")
-        .select("*")
-        .order("started_at", { ascending: false })
-        .limit(1),
-    ]);
-
-    if (zonesRes.error) throw zonesRes.error;
-    if (reportsRes.error) throw reportsRes.error;
-
-    state.zones = zonesRes.data || [];
-    state.reports = reportsRes.data || [];
-    if (state.selectedZones.size === 0) {
-      state.zones.forEach((z) => state.selectedZones.add(z.zone_id));
-    }
-
-    const gen = state.zones[0]?.generation || logsRes.data?.[0]?.generation;
-    const badge = $("badge-gen");
-    if (gen === "v3" || gen === "x") {
-      badge.textContent = gen === "x" ? "tado° X" : "tado° V3+";
-      badge.classList.remove("hidden");
-    } else {
-      badge.classList.add("hidden");
-    }
-
-    const lastLog = logsRes.data?.[0];
-    if (lastLog) {
-      const when = new Date(lastLog.finished_at || lastLog.started_at).toLocaleString("es-ES", {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-      const rl = lastLog.ratelimit_remaining != null ? ` · cuota ${lastLog.ratelimit_remaining}` : "";
-      $("sync-status").textContent = `Última sync: ${when} (${lastLog.status})${rl}`;
-    } else {
-      $("sync-status").textContent = "Sin sincronizaciones registradas";
-    }
-
-    applyPreset(state.preset);
-    if (!state.timelineDate) {
-      state.timelineDate = state.reports[0]?.report_date || isoDate(new Date());
-      $("timeline-date").value = state.timelineDate;
-    }
-
-    renderZoneChips();
-    renderDashboard();
+    const envelope = await fetchEnvelope();
+    if (!envelope) return showView("nodata");
+    const data = await decryptEnvelope(envelope, state.aesKey);
+    applyDataset(data);
+    showToast("Datos actualizados");
   } catch (err) {
-    console.error(err);
-    showToast(`Error cargando datos: ${err.message || err}`);
+    clearSavedKey();
+    state.aesKey = null;
+    showView("login");
+    showToast("La clave ha cambiado o expiró. Inicia sesión de nuevo.");
   } finally {
     $("btn-refresh").disabled = false;
   }
 }
 
 function bindEvents() {
-  $("setup-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const url = $("setup-url").value.trim();
-    const key = $("setup-key").value.trim();
-    const err = $("setup-error");
-    if (key.startsWith("sb_secret_")) {
-      err.textContent = "Nunca uses la clave sb_secret_ en el navegador. Usa sb_publishable_...";
-      err.classList.remove("hidden");
-      return;
-    }
-    err.classList.add("hidden");
-    localStorage.setItem(LS_URL_KEY, url);
-    localStorage.setItem(LS_ANON_KEY, key);
-    initSupabase();
-  });
-
   $("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const email = $("login-email").value.trim();
-    const password = $("login-password").value;
+    const user = $("login-user").value.trim();
+    const pass = $("login-password").value;
+    const remember = $("login-remember").checked;
     const errEl = $("login-error");
     const btn = $("login-submit");
     errEl.classList.add("hidden");
     btn.disabled = true;
+    btn.textContent = "Descifrando…";
 
-    const { error } = await state.supabase.auth.signInWithPassword({ email, password });
-    btn.disabled = false;
-    if (error) {
-      errEl.textContent = "Credenciales incorrectas o cuenta no verificada.";
+    try {
+      const envelope = await fetchEnvelope();
+      if (!envelope) {
+        showView("nodata");
+        return;
+      }
+      const key = await deriveKey(user, pass, b64ToBytes(envelope.salt), Number(envelope.iter || 600000));
+      const data = await decryptEnvelope(envelope, key);
+      state.aesKey = key;
+      state.remember = remember;
+      const exported = await exportKeyB64(key);
+      clearSavedKey();
+      (remember ? localStorage : sessionStorage).setItem(STORAGE_KEY, exported);
+      $("login-password").value = "";
+      applyDataset(data);
+    } catch (_err) {
+      errEl.textContent = "Usuario o contraseña incorrectos.";
       errEl.classList.remove("hidden");
-      return;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Desbloquear";
     }
-    $("login-password").value = "";
-    await loadData();
   });
 
-  const doLogout = async () => {
-    await state.supabase.auth.signOut();
+  $("btn-logout").addEventListener("click", () => {
+    clearSavedKey();
+    state.aesKey = null;
     state.zones = [];
     state.reports = [];
     state.selectedZones.clear();
     showView("login");
-  };
+  });
 
-  $("btn-logout").addEventListener("click", doLogout);
-  $("btn-unauth-logout").addEventListener("click", doLogout);
-  $("btn-retry-auth").addEventListener("click", loadData);
-  $("btn-refresh").addEventListener("click", loadData);
+  $("btn-retry-nodata").addEventListener("click", boot);
+  $("btn-refresh").addEventListener("click", refreshData);
   $("btn-export-csv").addEventListener("click", exportCsv);
 
   document.querySelectorAll("#preset-buttons .seg-btn").forEach((b) => {
@@ -746,22 +716,31 @@ function bindEvents() {
   });
 }
 
-async function initSupabase() {
-  const { url, key } = getConfig();
-  if (!url || !key) {
-    showView("setup");
-    return;
-  }
-  state.supabase = createClient(url, key, {
-    auth: { persistSession: true, autoRefreshToken: true },
-  });
-  const { data } = await state.supabase.auth.getSession();
-  if (data?.session) {
-    await loadData();
-  } else {
+async function boot() {
+  try {
+    const envelope = await fetchEnvelope();
+    if (!envelope) {
+      showView("nodata");
+      return;
+    }
+    const saved = sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const key = await importKeyB64(saved);
+        const data = await decryptEnvelope(envelope, key);
+        state.aesKey = key;
+        applyDataset(data);
+        return;
+      } catch (_err) {
+        clearSavedKey();
+      }
+    }
     showView("login");
+  } catch (err) {
+    showView("login");
+    showToast(`No se pudo cargar el archivo de datos: ${err.message}`);
   }
 }
 
 bindEvents();
-initSupabase();
+boot();

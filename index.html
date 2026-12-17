@@ -12,36 +12,8 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Vista de configuración pendiente -->
-    <section id="view-setup" class="auth-screen hidden">
-      <div class="auth-card">
-        <div class="brand-mark">
-          <span class="flame-dot"></span>
-          <h1>Smart Home · tado°</h1>
-        </div>
-        <p class="muted">
-          Falta configurar la URL y la clave <strong>Publishable</strong> (<code>sb_publishable_...</code>) de tu proyecto Supabase en <code>config.js</code>.
-        </p>
-        <p class="muted small">
-          Para probarlo ahora mismo en este navegador puedes introducirlas aquí (se guardan solo en <code>localStorage</code>):
-        </p>
-        <form id="setup-form" class="stack">
-          <label class="field">
-            <span>Supabase Project URL</span>
-            <input type="url" id="setup-url" placeholder="https://xxxx.supabase.co" required />
-          </label>
-          <label class="field">
-            <span>Supabase Publishable Key</span>
-            <input type="text" id="setup-key" placeholder="sb_publishable_..." required />
-          </label>
-          <p id="setup-error" class="error-text hidden"></p>
-          <button type="submit" class="btn btn-primary">Guardar y continuar</button>
-        </form>
-      </div>
-    </section>
-
     <!-- Vista de inicio de sesión -->
-    <section id="view-login" class="auth-screen hidden">
+    <section id="view-login" class="auth-screen">
       <div class="auth-card">
         <div class="brand-mark">
           <span class="flame-dot"></span>
@@ -52,37 +24,35 @@
         </div>
         <form id="login-form" class="stack">
           <label class="field">
-            <span>Correo electrónico</span>
-            <input type="email" id="login-email" autocomplete="email" required />
+            <span>Usuario</span>
+            <input type="text" id="login-user" autocomplete="username" value="diego" required />
           </label>
           <label class="field">
             <span>Contraseña</span>
             <input type="password" id="login-password" autocomplete="current-password" required />
           </label>
+          <label class="check-field">
+            <input type="checkbox" id="login-remember" />
+            <span>Recordar sesión en este navegador</span>
+          </label>
           <p id="login-error" class="error-text hidden"></p>
-          <button type="submit" id="login-submit" class="btn btn-primary">Entrar</button>
+          <button type="submit" id="login-submit" class="btn btn-primary">Desbloquear</button>
         </form>
-        <p class="muted small center">Acceso restringido a miembros autorizados.</p>
+        <p class="muted small center">Descifrado local AES-256-GCM en tu navegador.</p>
       </div>
     </section>
 
-    <!-- Vista usuario autenticado pero sin permiso en home_members -->
-    <section id="view-unauthorized" class="auth-screen hidden">
+    <!-- Vista sin datos cifrados todavía -->
+    <section id="view-nodata" class="auth-screen hidden">
       <div class="auth-card">
         <div class="brand-mark">
           <span class="flame-dot"></span>
-          <h1>Acceso no autorizado</h1>
+          <h1>Sin datos sincronizados</h1>
         </div>
         <p class="muted">
-          Has iniciado sesión correctamente, pero tu usuario todavía no está incluido en la tabla <code>public.home_members</code> de Supabase.
+          No se encontró <code>data/tado.enc.json</code>. Ejecuta el workflow <strong>Sync tado° (encrypted)</strong> en GitHub Actions para generar el primer archivo cifrado.
         </p>
-        <div class="code-box">
-          <code id="unauth-sql"></code>
-        </div>
-        <div class="row-gap">
-          <button id="btn-retry-auth" class="btn btn-primary">Reintentar</button>
-          <button id="btn-unauth-logout" class="btn btn-ghost">Cerrar sesión</button>
-        </div>
+        <button id="btn-retry-nodata" class="btn btn-primary">Reintentar</button>
       </div>
     </section>
 
@@ -92,7 +62,7 @@
         <div class="brand-mark">
           <span class="flame-dot"></span>
           <div>
-            <h1>Smart Home · tado°</h1>
+            <h1 id="home-title">Smart Home · tado°</h1>
             <div class="meta-line">
               <span id="badge-gen" class="badge hidden"></span>
               <span id="sync-status" class="muted small">Cargando estado…</span>
@@ -137,7 +107,7 @@
         <section id="empty-state" class="panel empty-state hidden">
           <h2>Todavía no hay datos en este rango</h2>
           <p class="muted">
-            Ejecuta el workflow <strong>Sync tado° to Supabase</strong> desde la pestaña <em>Actions</em> de GitHub o amplía el rango de fechas.
+            Amplía el rango de fechas o ejecuta el workflow <strong>Sync tado° (encrypted)</strong> en GitHub Actions.
           </p>
         </section>
 
@@ -234,7 +204,6 @@
     <div id="toast" class="toast hidden" role="status"></div>
   </div>
 
-  <script src="config.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

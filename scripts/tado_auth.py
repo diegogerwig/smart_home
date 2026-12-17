@@ -176,18 +176,18 @@ def main() -> int:
     for z in zones:
         print(f"  - [{z['id']}] {z['name']} ({z['type']})")
 
-    # Comprobar rápidamente dayReport de ayer en la primera zona de calefacción
+    # Comprobar rápidamente dayReport de hoy en la primera zona de calefacción
     heating_zones = [z for z in zones if z.get("type") == "HEATING"] or zones
     if heating_zones:
-        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        today_str = date.today().isoformat()
         sample_zone = heating_zones[0]
-        test_url = f"{TADO_V2_BASE}/homes/{home_id}/zones/{sample_zone['id']}/dayReport?date={yesterday}"
+        test_url = f"{TADO_V2_BASE}/homes/{home_id}/zones/{sample_zone['id']}/dayReport?date={today_str}"
         test_resp = requests.get(
             test_url,
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=TIMEOUT,
         )
-        print(f"\nPrueba dayReport ({sample_zone['name']}, {yesterday}): HTTP {test_resp.status_code}")
+        print(f"\nPrueba dayReport ({sample_zone['name']}, {today_str}): HTTP {test_resp.status_code}")
         rl = test_resp.headers.get("ratelimit") or test_resp.headers.get("RateLimit")
         if rl:
             print(f"RateLimit reportado por tado°: {rl}")

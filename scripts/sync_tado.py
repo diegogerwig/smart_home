@@ -257,7 +257,8 @@ class TadoClient:
         resp = self.get(url)
         if resp.status_code == 429:
             raise RuntimeError("tado° devolvió HTTP 429 (rate limit diario excedido).")
-        if resp.status_code in (400, 404):
+        # 403 ocurre en cuentas sin AI Assist/Auto-Assist al pedir días anteriores a hoy
+        if resp.status_code in (400, 403, 404):
             return None
         resp.raise_for_status()
         return resp.json()
@@ -288,10 +289,11 @@ def parse_day_report(
     target_date: date,
     report: dict[str, Any],
 ) -> dict[str, Any]:
-    # Rango del día reportado
-    interval_meta = report.get("interval") or {}
-    day_start = parse_iso_dt(interval_meta["from"]) if "from" in interval_meta else None
-    day_end = parse_iso_dt(interval_meta["to"]) if "to" in interval_meta else None
+    # Recortar estrictamente al día natural local [00:00, 24:00] para evitar solapamientos
+    # (tado° suele empezar dayReport a las 23:45 del día anterior)
+    local_tz = datetime.now().astimezone().tzinfo
+    day_start = datetime(target_date.year, target_date.month, target_date.day, tzinfo=local_tz)
+    day_end = day_start + timedelta(days=1)
 
     low_s = 0
     med_s = 0
@@ -406,7 +408,7 @@ def parse_day_report(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincroniza informes diarios de tado° a Supabase.")
-    parser.add_argument("--days-back", type=int, default=int(os.getenv("DAYS_BACK", "3")))
+    parser.add_argument("--days-back", type=int, default=int(os.getenv("DAYS_BACK", "1")))
     parser.add_argument("--max-requests", type=int, default=int(os.getenv("MAX_REQUESTS_PER_RUN", "40")))
     parser.add_argument("--force", action="store_true", default=os.getenv("FORCE_SYNC", "false").lower() == "true")
     parser.add_argument("--dry-run", action="store_true")

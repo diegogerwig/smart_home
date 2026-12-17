@@ -2,14 +2,16 @@ name: Sync tado° to Supabase
 
 on:
   schedule:
-    # Todos los días a las 02:15 UTC (03:15 CET / 04:15 CEST)
-    - cron: "15 2 * * *"
+    # tado° sin AI Assist solo permite consultar dayReport del día en curso (ayer devuelve 403).
+    # Ejecutamos varias veces al día y justo antes de medianoche en España (23:55 CET y 23:55 CEST).
+    - cron: "55 21,22 * * *"
+    - cron: "30 7,13,19 * * *"
   workflow_dispatch:
     inputs:
       days_back:
-        description: "Número de días hacia atrás a revisar (para backfill usa ej. 30)"
+        description: "Número de días hacia atrás a revisar (sin AI Assist tado° solo permite 1 = hoy)"
         required: false
-        default: "3"
+        default: "1"
         type: string
       max_requests:
         description: "Máximo de peticiones a tado° en esta ejecución (límite seguro: 40)"
@@ -38,7 +40,7 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       TADO_REFRESH_TOKEN: ${{ secrets.TADO_REFRESH_TOKEN }}
-      DAYS_BACK: ${{ github.event.inputs.days_back || '3' }}
+      DAYS_BACK: ${{ github.event.inputs.days_back || '1' }}
       MAX_REQUESTS_PER_RUN: ${{ github.event.inputs.max_requests || '40' }}
       FORCE_SYNC: ${{ github.event.inputs.force || 'false' }}
 

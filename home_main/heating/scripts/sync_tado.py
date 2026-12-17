@@ -341,11 +341,14 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    dash_user = os.getenv("DASHBOARD_USER", "diego").strip().lower()
+    dash_user = os.getenv("DASHBOARD_USER", "").strip().lower()
     dash_pass = os.getenv("DASHBOARD_PASSWORD", "").rstrip("\r\n")
     prev_pass = os.getenv("PREV_DASHBOARD_PASSWORD", "").rstrip("\r\n")
     token_key_hex = os.getenv("TOKEN_ENCRYPTION_KEY", "").strip()
 
+    if not dash_user:
+        print("ERROR: Define DASHBOARD_USER.", file=sys.stderr)
+        return 1
     if not dash_pass:
         print("ERROR: Define DASHBOARD_PASSWORD.", file=sys.stderr)
         return 1

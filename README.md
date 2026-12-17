@@ -44,10 +44,9 @@ Panel de seguimiento de demanda de calor y clima conectado a la API de tado° (c
 #### Configuración y sincronización
 1. **GitHub Pages**: en *Settings → Pages*, desplegar desde la rama `main` y carpeta `/ (root)`.
 2. **Secrets de Actions** (para la instancia `home_main/heating`):
+   - `DASHBOARD_USER`: nombre de usuario para iniciar sesión en el panel.
    - `HOME_MAIN_DASHBOARD_PASSWORD`: contraseña de acceso al panel.
    - `HOME_MAIN_TOKEN_ENCRYPTION_KEY`: clave hexadecimal aleatoria de 64 caracteres (256 bits) para cifrar `data/token.enc.json` (`python -c "import secrets; print(secrets.token_hex(32))"`).
    - `HOME_MAIN_TADO_REFRESH_TOKEN`: token inicial obtenido con `python <ruta>/scripts/tado_auth.py`.
    - *(Opcional)* `HOME_MAIN_PREV_DASHBOARD_PASSWORD`: contraseña anterior para re-cifrar el histórico existente al rotar la contraseña.
-3. **Variable de Actions** *(opcional)*:
-   - `DASHBOARD_USER`: nombre de usuario configurado para el inicio de sesión.
-4. **Ejecución**: el workflow se ejecuta automáticamente varias veces al día y justo antes de medianoche (`23:55` hora de España) para registrar el día completo antes de cambiar de fecha, ya que las cuentas de tado° sin suscripción solo permiten consultar `dayReport` del día en curso. También puede lanzarse manualmente mediante `workflow_dispatch`.
+3. **Ejecución**: el workflow se ejecuta automáticamente varias veces al día y justo antes de medianoche (`23:55` hora de España) para registrar el día completo antes de cambiar de fecha, ya que las cuentas de tado° sin suscripción solo permiten consultar `dayReport` del día en curso. También puede lanzarse manualmente mediante `workflow_dispatch`.

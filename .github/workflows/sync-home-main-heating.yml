@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TZ: Europe/Madrid
-      DASHBOARD_USER: ${{ vars.DASHBOARD_USER || 'diego' }}
+      DASHBOARD_USER: ${{ secrets.DASHBOARD_USER }}
       DASHBOARD_PASSWORD: ${{ secrets.HOME_MAIN_DASHBOARD_PASSWORD }}
       PREV_DASHBOARD_PASSWORD: ${{ secrets.HOME_MAIN_PREV_DASHBOARD_PASSWORD }}
       TOKEN_ENCRYPTION_KEY: ${{ secrets.HOME_MAIN_TOKEN_ENCRYPTION_KEY }}

@@ -342,9 +342,9 @@ def main() -> int:
     args = parser.parse_args()
 
     dash_user = os.getenv("DASHBOARD_USER", "diego").strip().lower()
-    dash_pass = os.getenv("DASHBOARD_PASSWORD", "")
-    prev_pass = os.getenv("PREV_DASHBOARD_PASSWORD", "")
-    token_key_hex = os.getenv("TOKEN_ENCRYPTION_KEY", "")
+    dash_pass = os.getenv("DASHBOARD_PASSWORD", "").rstrip("\r\n")
+    prev_pass = os.getenv("PREV_DASHBOARD_PASSWORD", "").rstrip("\r\n")
+    token_key_hex = os.getenv("TOKEN_ENCRYPTION_KEY", "").strip()
 
     if not dash_pass:
         print("ERROR: Define DASHBOARD_PASSWORD.", file=sys.stderr)

@@ -1,7 +1,7 @@
 import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
 
 const ZONE_COLORS = ["#f97316", "#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#fb7185"];
-const STORAGE_KEY = "smart_home_tado_key_v1";
+const STORAGE_KEY = "smart_home_main_heating_key_v1";
 const DATA_URL = "./data/tado.enc.json";
 
 const $ = (id) => document.getElementById(id);

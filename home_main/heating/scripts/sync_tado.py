@@ -38,7 +38,8 @@ TIMEOUT = 30
 RATELIMIT_BUFFER = 5
 PBKDF2_ITERATIONS = 600_000
 
-DATA_DIR = pathlib.Path("data")
+APP_DIR = pathlib.Path(__file__).resolve().parent.parent
+DATA_DIR = APP_DIR / "data"
 DATA_ENC_FILE = DATA_DIR / "tado.enc.json"
 TOKEN_ENC_FILE = DATA_DIR / "token.enc.json"
 LOCAL_TOKEN_FILE = pathlib.Path(".tado_token.local")

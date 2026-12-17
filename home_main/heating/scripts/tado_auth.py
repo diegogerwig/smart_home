@@ -151,7 +151,7 @@ def main() -> int:
         if rl:
             print(f"RateLimit reportado por tado°: {rl}")
 
-    print("\nGuarda el contenido de .tado_token.local en GitHub Secret -> TADO_REFRESH_TOKEN.")
+    print("\nGuarda el contenido de .tado_token.local en GitHub Secret -> HOME_MAIN_TADO_REFRESH_TOKEN.")
     return 0
 
 

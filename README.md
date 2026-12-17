@@ -1,52 +1,52 @@
-# Smart Home · Calefacción tado°
+# Smart Home
 
-Panel privado de control y registro histórico de horas de demanda de calor de **tado°**, alojado en **GitHub Pages** desde un repositorio **público**, **100 % sin servicios externos** (los datos se guardan cifrados en el propio repositorio).
+Repositorio multi-vivienda alojado en **GitHub Pages** (`https://diegogerwig.github.io/smart_home/`). El repositorio es público, pero los datos de cada módulo se guardan **cifrados con AES-256-GCM** y se descifran únicamente en el navegador con usuario y contraseña (sin bases de datos externas).
 
-## Cómo funciona la privacidad
+## Estructura
 
-- **`data/tado.enc.json`**: contiene el histórico cifrado con **AES-256-GCM** usando una clave derivada de `{usuario}:{contraseña}` mediante **PBKDF2-HMAC-SHA256 (600.000 iteraciones)** y un IV aleatorio de 96 bits en cada escritura. Ni el usuario ni la contraseña están guardados en el repositorio.
-- **`data/token.enc.json`**: guarda el `refresh_token` rotado de tado° cifrado con una **clave aleatoria independiente de 256 bits** (`TOKEN_ENCRYPTION_KEY`) almacenada únicamente en GitHub Secrets.
-- **Descifrado local**: al abrir GitHub Pages, el navegador descifra `data/tado.enc.json` usando la API nativa **Web Crypto**. La contraseña nunca sale del navegador.
+```text
+smart_home/
+├── index.html                           # Hub de entrada a los módulos
+├── .github/workflows/
+│   └── sync-home-main-heating.yml       # Sync automático para home_main/heating
+└── home_main/
+    └── heating/                         # Panel de calefacción tado°
+        ├── index.html
+        ├── styles.css
+        ├── app.js
+        ├── scripts/
+        │   ├── requirements.txt
+        │   ├── tado_auth.py
+        │   └── sync_tado.py
+        └── data/                        # Generado por GitHub Actions (cifrado)
+            ├── tado.enc.json
+            └── token.enc.json
+```
 
-## Puesta en marcha (solo GitHub)
+Para añadir otra vivienda o módulo en el futuro, basta con crear `<vivienda>/<app>/`, su workflow en `.github/workflows/` y añadir su tarjeta en el `index.html` raíz.
 
-### 1. Crear el repositorio público `smart_home`
+## Configuración de `home_main/heating`
 
-1. Crea un repositorio **público** y **vacío** (sin README) llamado **`smart_home`** en https://github.com/new.
-2. En **Settings → Pages**, selecciona **Deploy from a branch** → `main` / `/ (root)`.
+### 1. Secrets en GitHub Actions
 
-### 2. Añadir los 3 Secrets en GitHub Actions
-
-Ve a **Settings → Secrets and variables → Actions → New repository secret** y añade:
+En **Settings → Secrets and variables → Actions → New repository secret**:
 
 | Secret | Valor |
 | --- | --- |
-| `DASHBOARD_PASSWORD` | La contraseña que usarás para entrar en la web (usuario por defecto: `diego`). |
-| `TOKEN_ENCRYPTION_KEY` | Clave aleatoria de 64 caracteres hex (256 bits). Puedes generarla con `python -c "import secrets; print(secrets.token_hex(32))"`. |
-| `TADO_REFRESH_TOKEN` | Token inicial obtenido con `python scripts/tado_auth.py` (guardado en `.tado_token.local`). |
+| `HOME_MAIN_DASHBOARD_PASSWORD` | Contraseña para acceder al panel (usuario por defecto: `diego`). |
+| `HOME_MAIN_TOKEN_ENCRYPTION_KEY` | Clave aleatoria de 64 caracteres hex (256 bits) para cifrar `token.enc.json`. |
+| `HOME_MAIN_TADO_REFRESH_TOKEN` | Token inicial obtenido con `python home_main/heating/scripts/tado_auth.py`. |
 
-*(Opcional)* Si quieres cambiar el usuario `diego`, crea la variable `DASHBOARD_USER` en **Settings → Secrets and variables → Actions → Variables**.
+*(Opcional)* Variable `DASHBOARD_USER` para cambiar el usuario por defecto (`diego`).  
+*(Opcional)* Secret temporal `HOME_MAIN_PREV_DASHBOARD_PASSWORD` si algún día cambias `HOME_MAIN_DASHBOARD_PASSWORD` y quieres re-cifrar el histórico existente.
 
-*(Opcional)* Si algún día cambias `DASHBOARD_PASSWORD`, añade temporalmente el secret `PREV_DASHBOARD_PASSWORD` con la contraseña anterior durante una ejecución para que el workflow re-cifre el histórico sin perderlo.
+### 2. Activar GitHub Pages
 
-### 3. Subir el código y lanzar la primera sincronización
+En **Settings → Pages** → **Deploy from a branch** → `main` / `/ (root)`.
 
-```powershell
-git remote add origin https://github.com/TU_USUARIO/smart_home.git
-git push -u origin main
-```
+- Hub: `https://diegogerwig.github.io/smart_home/`
+- Calefacción `home_main`: `https://diegogerwig.github.io/smart_home/home_main/heating/`
 
-Después ve a **Actions → Sync tado° (encrypted) → Run workflow**. En unos segundos creará `data/tado.enc.json` y `data/token.enc.json`, y podrás entrar a tu panel en `https://TU_USUARIO.github.io/smart_home/`.
+### 3. Sincronización
 
-### 4. Sincronización automática (tado° X sin AI Assist)
-
-En cuentas sin suscripción AI Assist / Auto-Assist, tado° solo permite consultar `dayReport` del día en curso (los días anteriores devuelven `HTTP 403`). Por eso el workflow se ejecuta varias veces al día y **justo antes de medianoche en España** (`23:55` en invierno y verano) para acumular tu histórico día a día en `data/tado.enc.json`.
-
-Si alguna vez necesitas re-autorizar tado° (por ejemplo tras revocar acceso), ejecuta:
-
-```powershell
-pip install -r scripts/requirements.txt
-python scripts/tado_auth.py
-```
-
-y actualiza el secret `TADO_REFRESH_TOKEN` con el contenido de `.tado_token.local` (eliminando `data/token.enc.json` si el anterior quedó inválido).
+Ve a **Actions → Sync home_main / heating (tado°) → Run workflow** para generar el primer `data/tado.enc.json`. Después se actualizará automáticamente varias veces al día y a las **23:55** (hora de España) para capturar el día completo antes de medianoche (tado° sin AI Assist solo permite leer `dayReport` de hoy).

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Home · Calefacción tado°</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Vista de inicio de sesión -->
+    <section id="view-login" class="auth-screen">
+      <div class="auth-card">
+        <div class="brand-mark">
+          <span class="flame-dot"></span>
+          <div>
+            <h1>Smart Home</h1>
+            <p class="subtitle">Panel privado de calefacción tado°</p>
+          </div>
+        </div>
+        <form id="login-form" class="stack">
+          <label class="field">
+            <span>Usuario</span>
+            <input type="text" id="login-user" autocomplete="username" value="diego" required />
+          </label>
+          <label class="field">
+            <span>Contraseña</span>
+            <input type="password" id="login-password" autocomplete="current-password" required />
+          </label>
+          <label class="check-field">
+            <input type="checkbox" id="login-remember" />
+            <span>Recordar sesión en este navegador</span>
+          </label>
+          <p id="login-error" class="error-text hidden"></p>
+          <button type="submit" id="login-submit" class="btn btn-primary">Desbloquear</button>
+        </form>
+        <p class="muted small center">Descifrado local AES-256-GCM en tu navegador.</p>
+      </div>
+    </section>
+
+    <!-- Vista sin datos cifrados todavía -->
+    <section id="view-nodata" class="auth-screen hidden">
+      <div class="auth-card">
+        <div class="brand-mark">
+          <span class="flame-dot"></span>
+          <h1>Sin datos sincronizados</h1>
+        </div>
+        <p class="muted">
+          No se encontró <code>data/tado.enc.json</code>. Ejecuta el workflow <strong>Sync tado° (encrypted)</strong> en GitHub Actions para generar el primer archivo cifrado.
+        </p>
+        <button id="btn-retry-nodata" class="btn btn-primary">Reintentar</button>
+      </div>
+    </section>
+
+    <!-- Dashboard principal -->
+    <div id="view-dashboard" class="dashboard hidden">
+      <header class="topbar">
+        <div class="brand-mark">
+          <span class="flame-dot"></span>
+          <div>
+            <h1 id="home-title">Smart Home · tado°</h1>
+            <div class="meta-line">
+              <span id="badge-gen" class="badge hidden"></span>
+              <span id="sync-status" class="muted small">Cargando estado…</span>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-refresh" class="btn btn-ghost" title="Recargar datos">↻ Actualizar</button>
+          <button id="btn-logout" class="btn btn-ghost">Salir</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Filtros -->
+        <section class="panel controls-panel">
+          <div class="controls-row">
+            <div class="segmented" id="preset-buttons" role="group" aria-label="Rango de fechas">
+              <button data-preset="7" class="seg-btn">7 días</button>
+              <button data-preset="14" class="seg-btn">14 días</button>
+              <button data-preset="30" class="seg-btn active">30 días</button>
+              <button data-preset="this-month" class="seg-btn">Este mes</button>
+              <button data-preset="last-month" class="seg-btn">Mes pasado</button>
+              <button data-preset="all" class="seg-btn">Todo</button>
+            </div>
+            <div class="date-inputs">
+              <input type="date" id="date-from" aria-label="Fecha inicio" />
+              <span class="muted">→</span>
+              <input type="date" id="date-to" aria-label="Fecha fin" />
+            </div>
+          </div>
+          <div class="controls-row">
+            <div id="zone-chips" class="chips"></div>
+            <div class="segmented" id="group-buttons" role="group" aria-label="Agrupación">
+              <button data-group="day" class="seg-btn active">Día</button>
+              <button data-group="week" class="seg-btn">Semana</button>
+              <button data-group="month" class="seg-btn">Mes</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Estado vacío -->
+        <section id="empty-state" class="panel empty-state hidden">
+          <h2>Todavía no hay datos en este rango</h2>
+          <p class="muted">
+            Amplía el rango de fechas o ejecuta el workflow <strong>Sync tado° (encrypted)</strong> en GitHub Actions.
+          </p>
+        </section>
+
+        <!-- KPIs -->
+        <section id="kpi-grid" class="kpi-grid"></section>
+
+        <!-- Tarjetas por circuito -->
+        <section id="zone-cards" class="zone-cards"></section>
+
+        <!-- Gráfica principal -->
+        <section class="panel chart-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Horas de demanda de calor</h2>
+              <p class="muted small">Haz clic en cualquier día para ver el cronograma de 24 horas.</p>
+            </div>
+            <div class="segmented" id="stack-buttons">
+              <button data-stack="zone" class="seg-btn active">Por circuito</button>
+              <button data-stack="intensity" class="seg-btn">Por intensidad</button>
+            </div>
+          </div>
+          <div class="chart-wrap chart-lg">
+            <canvas id="chart-main"></canvas>
+          </div>
+        </section>
+
+        <!-- Gráficas secundarias -->
+        <div class="two-col">
+          <section class="panel chart-panel">
+            <div class="panel-header">
+              <h2>Reparto por circuito</h2>
+            </div>
+            <div class="chart-wrap chart-md">
+              <canvas id="chart-donut"></canvas>
+            </div>
+          </section>
+          <section class="panel chart-panel">
+            <div class="panel-header">
+              <h2>Horas vs temperatura exterior</h2>
+            </div>
+            <div class="chart-wrap chart-md">
+              <canvas id="chart-temp"></canvas>
+            </div>
+          </section>
+        </div>
+
+        <!-- Cronograma 24h -->
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Cronograma del día (24 h)</h2>
+              <p class="muted small">Tramos horarios con demanda de calor por circuito.</p>
+            </div>
+            <div class="row-gap">
+              <div class="legend-inline">
+                <span><i class="swatch swatch-low"></i>Baja</span>
+                <span><i class="swatch swatch-med"></i>Media</span>
+                <span><i class="swatch swatch-high"></i>Alta</span>
+              </div>
+              <input type="date" id="timeline-date" aria-label="Día del cronograma" />
+            </div>
+          </div>
+          <div id="timeline-container" class="timeline-container"></div>
+        </section>
+
+        <!-- Tabla detallada -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Detalle diario</h2>
+            <button id="btn-export-csv" class="btn btn-ghost">↓ Exportar CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Circuito</th>
+                  <th class="num">Total</th>
+                  <th class="num">Baja</th>
+                  <th class="num">Media</th>
+                  <th class="num">Alta</th>
+                  <th class="num">T. int (mín/máx)</th>
+                  <th class="num">Hum.</th>
+                  <th class="num">T. ext</th>
+                </tr>
+              </thead>
+              <tbody id="detail-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

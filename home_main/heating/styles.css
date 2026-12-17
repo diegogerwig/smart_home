@@ -514,11 +514,41 @@ input:focus {
 
 .timeline-track {
   position: relative;
-  height: 26px;
+  height: 28px;
   background: var(--surface-2);
   border-radius: 6px;
   border: 1px solid var(--border);
   overflow: hidden;
+}
+
+.timeline-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.18) 0,
+      rgba(255, 255, 255, 0.18) 1px,
+      transparent 1px,
+      transparent calc(100% / 12)
+    ),
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.1) 0,
+      rgba(255, 255, 255, 0.1) 1px,
+      transparent 1px,
+      transparent calc(100% / 24)
+    ),
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.045) 0,
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px,
+      transparent calc(100% / 48)
+    );
 }
 
 .timeline-block {
@@ -527,19 +557,83 @@ input:focus {
   bottom: 0;
   min-width: 2px;
   opacity: 0.92;
+  z-index: 1;
 }
 
 .timeline-block.LOW { background: var(--low); }
 .timeline-block.MEDIUM { background: var(--med); }
 .timeline-block.HIGH { background: var(--high); }
 
-.timeline-axis {
+.timeline-scale {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: -0.25rem;
+}
+
+.timeline-ruler {
+  position: relative;
+  height: 10px;
+  border-top: 1px solid var(--border);
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.35) 0,
+      rgba(255, 255, 255, 0.35) 1px,
+      transparent 1px,
+      transparent calc(100% / 12)
+    ),
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.22) 0,
+      rgba(255, 255, 255, 0.22) 1px,
+      transparent 1px,
+      transparent calc(100% / 24)
+    ),
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.14) 0,
+      rgba(255, 255, 255, 0.14) 1px,
+      transparent 1px,
+      transparent calc(100% / 48)
+    ),
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.08) 0,
+      rgba(255, 255, 255, 0.08) 1px,
+      transparent 1px,
+      transparent calc(100% / 96)
+    );
+  background-size:
+    100% 10px,
+    100% 7px,
+    100% 5px,
+    100% 3px;
+  background-repeat: no-repeat;
+  background-position: top left;
+}
+
+.timeline-axis {
+  position: relative;
+  height: 1.1rem;
   font-family: "JetBrains Mono", monospace;
   font-size: 0.72rem;
   color: var(--muted);
-  padding-top: 2px;
+}
+
+.timeline-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.timeline-label.start {
+  transform: none;
+}
+
+.timeline-label.end {
+  transform: translateX(-100%);
 }
 
 /* Table */
@@ -599,4 +693,5 @@ tbody tr:hover {
   .panel { padding: 1rem; }
   .two-col { grid-template-columns: 1fr; }
   .chart-lg { height: 250px; }
+  .timeline-label.minor { display: none; }
 }

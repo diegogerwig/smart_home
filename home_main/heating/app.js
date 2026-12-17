@@ -122,6 +122,32 @@ function fmtPct(v) {
   return v == null || Number.isNaN(Number(v)) ? "—" : `${Math.round(Number(v))} %`;
 }
 
+function fmtTimeLocal(dateOrMs) {
+  return new Date(dateOrMs).toLocaleTimeString("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function fmtDateEs(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "—";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function getLocalTzLabel() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const short = new Intl.DateTimeFormat("es-ES", { timeZoneName: "short" })
+      .formatToParts(new Date())
+      .find((p) => p.type === "timeZoneName")?.value;
+    return tz && short ? `${tz} · ${short}` : tz || short || "hora local";
+  } catch {
+    return "hora local";
+  }
+}
+
 function isoDate(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -250,7 +276,7 @@ function renderKpis(rows) {
     <div class="kpi-card">
       <span class="kpi-label">Día de mayor demanda</span>
       <span class="kpi-value">${peakDay ? fmtHours(peakS) : "—"}</span>
-      <span class="kpi-sub">${peakDay ? escapeHtml(peakDay) : "Sin datos"}</span>
+      <span class="kpi-sub">${peakDay ? escapeHtml(fmtDateEs(peakDay)) : "Sin datos"}</span>
     </div>
     <div class="kpi-card">
       <span class="kpi-label">Temperatura media</span>
@@ -458,8 +484,10 @@ function renderTimeline() {
     return;
   }
 
-  const dayStartMs = new Date(`${target}T00:00:00`).getTime();
-  const dayLenMs = 24 * 3600 * 1000;
+  const [y, m, d] = target.split("-").map(Number);
+  const dayStartMs = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+  const nextDayStartMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+  const dayLenMs = Math.max(1, nextDayStartMs - dayStartMs);
   const activeZones = state.zones.filter((z) => state.selectedZones.has(z.zone_id));
 
   const html = activeZones
@@ -469,13 +497,13 @@ function renderTimeline() {
       const blocks = intervals
         .map((it) => {
           const s = Math.max(dayStartMs, new Date(it.from).getTime());
-          const e = Math.min(dayStartMs + dayLenMs, new Date(it.to).getTime());
+          const e = Math.min(nextDayStartMs, new Date(it.to).getTime());
           if (e <= s) return "";
           const left = ((s - dayStartMs) / dayLenMs) * 100;
           const width = ((e - s) / dayLenMs) * 100;
           const lvl = ["LOW", "MEDIUM", "HIGH"].includes(it.value) ? it.value : "MEDIUM";
-          const tFrom = new Date(s).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-          const tTo = new Date(e).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+          const tFrom = fmtTimeLocal(s);
+          const tTo = fmtTimeLocal(e);
           const mins = Math.round((e - s) / 60000);
           const lvlLabel = lvl === "LOW" ? "Baja" : lvl === "HIGH" ? "Alta" : "Media";
           return `<span class="timeline-block ${lvl}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%" title="${escapeHtml(`${tFrom}–${tTo} (${mins} min) · ${lvlLabel}`)}"></span>`;
@@ -497,9 +525,17 @@ function renderTimeline() {
     })
     .join("");
 
+  const labels = [];
+  for (let h = 0; h <= 24; h += 2) {
+    const pct = (h / 24) * 100;
+    const cls = h === 0 ? "timeline-label start" : h === 24 ? "timeline-label end" : h % 4 === 0 ? "timeline-label" : "timeline-label minor";
+    labels.push(`<span class="${cls}" style="left:${pct.toFixed(4)}%">${String(h).padStart(2, "0")}:00</span>`);
+  }
+
   container.innerHTML = `${html}
-    <div class="timeline-axis">
-      <span>00:00</span><span>04:00</span><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span><span>24:00</span>
+    <div class="timeline-scale">
+      <div class="timeline-ruler" aria-hidden="true"></div>
+      <div class="timeline-axis">${labels.join("")}</div>
     </div>`;
 }
 
@@ -516,7 +552,7 @@ function renderTable(rows) {
         r.avg_inside_temp != null ? `${Number(r.avg_inside_temp).toFixed(1)}° (${r.min_inside_temp ?? "—"} / ${r.max_inside_temp ?? "—"})` : "—";
       return `
         <tr>
-          <td class="mono" style="text-align:left">${escapeHtml(r.report_date)}</td>
+          <td class="mono" style="text-align:left">${escapeHtml(fmtDateEs(r.report_date))}</td>
           <td>${escapeHtml(zName)}</td>
           <td class="num">${fmtHours(r.heating_seconds)}</td>
           <td class="num">${fmtDecHours(r.low_seconds)}h</td>
@@ -572,12 +608,16 @@ function applyDataset(data) {
       month: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
+      hour12: false,
+      timeZoneName: "short",
     });
     const rl = state.lastSync.ratelimit_remaining != null ? ` · cuota ${state.lastSync.ratelimit_remaining}` : "";
     $("sync-status").textContent = `Última sync: ${when} (${state.lastSync.status})${rl}`;
   } else {
     $("sync-status").textContent = "Sin sincronizaciones registradas";
   }
+
+  $("timeline-subtitle").textContent = `Tramos horarios con demanda de calor por circuito (${getLocalTzLabel()}).`;
 
   applyPreset(state.preset);
   if (!state.timelineDate || !state.reports.some((r) => r.report_date === state.timelineDate)) {

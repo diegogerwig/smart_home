@@ -69,7 +69,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f home_main/heating/data/tado.enc.json home_main/heating/data/token.enc.json 2>/dev/null || true
           if ! git diff --cached --quiet; then
-            git commit -m "chore(home_main/heating): sync encrypted tado° report ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git commit -m "chore(home_main/heating): sync encrypted tado° report ($(date +'%Y-%m-%d %H:%M %Z'))"
             git push
           else
             echo "No encrypted data changes to commit."

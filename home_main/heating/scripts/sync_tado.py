@@ -267,7 +267,11 @@ def parse_day_report(zone_id: str, target_date: date, report: dict[str, Any]) ->
                 high_s += secs
             else:
                 med_s += secs
-            compact_intervals.append({"from": start_dt.isoformat(), "to": end_dt.isoformat(), "value": val})
+            compact_intervals.append({
+                "from": start_dt.astimezone(local_tz).isoformat(),
+                "to": end_dt.astimezone(local_tz).isoformat(),
+                "value": val,
+            })
     else:
         hp_intervals = ((report.get("measuredData") or {}).get("heatingPower") or {}).get("dataIntervals") or []
         for item in hp_intervals:
@@ -285,7 +289,11 @@ def parse_day_report(zone_id: str, target_date: date, report: dict[str, Any]) ->
                 val, med_s = "MEDIUM", med_s + secs
             else:
                 val, high_s = "HIGH", high_s + secs
-            compact_intervals.append({"from": start_dt.isoformat(), "to": end_dt.isoformat(), "value": val})
+            compact_intervals.append({
+                "from": start_dt.astimezone(local_tz).isoformat(),
+                "to": end_dt.astimezone(local_tz).isoformat(),
+                "value": val,
+            })
 
     total_s = min(86400, low_s + med_s + high_s)
     measured = report.get("measuredData") or {}

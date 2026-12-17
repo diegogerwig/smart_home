@@ -1,0 +1,24 @@
+# Entorno y secretos locales
+.env
+.env.*
+*.local
+*.pem
+*.key
+.tado_token*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+
+# Archivos previos locales no pertenecientes al repositorio público
+SOP/
+fix.txt

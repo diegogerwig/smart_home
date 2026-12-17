@@ -1,0 +1,60 @@
+name: Sync tado° to Supabase
+
+on:
+  schedule:
+    # Todos los días a las 02:15 UTC (03:15 CET / 04:15 CEST)
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+    inputs:
+      days_back:
+        description: "Número de días hacia atrás a revisar (para backfill usa ej. 30)"
+        required: false
+        default: "3"
+        type: string
+      max_requests:
+        description: "Máximo de peticiones a tado° en esta ejecución (límite seguro: 40)"
+        required: false
+        default: "40"
+        type: string
+      force:
+        description: "Recalcular días ya guardados en Supabase"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-tado
+  # Nunca cancelar a mitad de ejecución para no perder un refresh_token rotado
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Europe/Madrid
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      TADO_REFRESH_TOKEN: ${{ secrets.TADO_REFRESH_TOKEN }}
+      DAYS_BACK: ${{ github.event.inputs.days_back || '3' }}
+      MAX_REQUESTS_PER_RUN: ${{ github.event.inputs.max_requests || '40' }}
+      FORCE_SYNC: ${{ github.event.inputs.force || 'false' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Install dependencies
+        run: pip install --no-cache-dir -r scripts/requirements.txt
+
+      - name: Run tado° sync
+        run: python scripts/sync_tado.py

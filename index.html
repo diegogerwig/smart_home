@@ -152,6 +152,22 @@
       background: rgba(255, 255, 255, 0.012);
     }
 
+    .home-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .flag-icon {
+      width: 30px;
+      height: 20px;
+      border-radius: 4px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 4px 10px rgba(0, 0, 0, 0.35);
+      display: block;
+    }
+
     .home-code {
       display: block;
       font-size: 1.05rem;
@@ -327,7 +343,14 @@
           <!-- Home 1 -->
           <tr>
             <th class="home-cell" scope="row">
-              <span class="home-code">Home 1</span>
+              <span class="home-id">
+                <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true">
+                  <rect width="30" height="20" fill="#d52b1e"/>
+                  <path d="M0 0L30 20M30 0L0 20" stroke="#009b48" stroke-width="3.4"/>
+                  <path d="M15 0V20M0 10H30" stroke="#ffffff" stroke-width="3.4"/>
+                </svg>
+                <span class="home-code">Home 1</span>
+              </span>
             </th>
             <td>
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
@@ -354,7 +377,20 @@
           <!-- Home 2 -->
           <tr>
             <th class="home-cell" scope="row">
-              <span class="home-code">Home 2</span>
+              <span class="home-id">
+                <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true">
+                  <rect width="30" height="20" fill="#fcdd09"/>
+                  <rect y="2.22" width="30" height="2.22" fill="#da121a"/>
+                  <rect y="6.67" width="30" height="2.22" fill="#da121a"/>
+                  <rect y="11.11" width="30" height="2.22" fill="#da121a"/>
+                  <rect y="15.56" width="30" height="2.22" fill="#da121a"/>
+                  <rect width="8.5" height="20" fill="#0052a5"/>
+                  <rect x="8.1" width="0.8" height="20" fill="#fcdd09"/>
+                  <path d="M2 13V8.2l1.2 1.4L4.25 7l1.05 2.6L6.5 8.2V13Z" fill="#fcdd09"/>
+                  <rect x="2" y="13.4" width="4.5" height="1.1" rx="0.4" fill="#da121a"/>
+                </svg>
+                <span class="home-code">Home 2</span>
+              </span>
             </th>
             <td>
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
@@ -381,7 +417,21 @@
           <!-- Home 3 -->
           <tr>
             <th class="home-cell" scope="row">
-              <span class="home-code">Home 3</span>
+              <span class="home-id">
+                <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true">
+                  <rect width="30" height="20" fill="#0066b3"/>
+                  <g fill="#fcdd09">
+                    <rect x="10.2" y="3.2" width="2.2" height="13.6" rx="0.5"/>
+                    <rect x="5.6" y="7.1" width="11.4" height="2.1" rx="0.5"/>
+                    <circle cx="11.3" cy="8.15" r="1.45"/>
+                    <circle cx="7.4" cy="11.4" r="1.05"/>
+                    <circle cx="15.2" cy="11.4" r="1.05"/>
+                    <rect x="7.15" y="9.2" width="0.5" height="1.3"/>
+                    <rect x="14.95" y="9.2" width="0.5" height="1.3"/>
+                  </g>
+                </svg>
+                <span class="home-code">Home 3</span>
+              </span>
             </th>
             <td>
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>

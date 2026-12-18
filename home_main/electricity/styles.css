@@ -225,6 +225,22 @@ input:focus { border-color: var(--accent); }
 .dot-heat { background: #f97316; }
 .dot-elec { background: #38bdf8; }
 
+.title-with-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.flag-icon {
+  width: 24px;
+  height: 16px;
+  border-radius: 3px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  display: block;
+}
+
 .error-text { color: var(--danger); font-size: 0.85rem; }
 
 /* Dashboard */

@@ -89,9 +89,9 @@
               <button data-preset="all" class="seg-btn">Todo</button>
             </div>
             <div class="date-inputs">
-              <input type="date" id="date-from" aria-label="Fecha inicio" />
+              <button type="button" id="date-from" class="date-trigger" aria-label="Fecha inicio"></button>
               <span class="muted">→</span>
-              <input type="date" id="date-to" aria-label="Fecha fin" />
+              <button type="button" id="date-to" class="date-trigger" aria-label="Fecha fin"></button>
             </div>
           </div>
           <div class="controls-row">
@@ -168,7 +168,7 @@
                 <span><i class="swatch swatch-med"></i>Media</span>
                 <span><i class="swatch swatch-high"></i>Alta</span>
               </div>
-              <input type="date" id="timeline-date" aria-label="Día del cronograma" />
+              <button type="button" id="timeline-date" class="date-trigger" aria-label="Día del cronograma"></button>
             </div>
           </div>
           <div id="timeline-container" class="timeline-container"></div>

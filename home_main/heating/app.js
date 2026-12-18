@@ -206,8 +206,121 @@ function applyPreset(preset) {
 
   state.dateFrom = isoDate(from);
   state.dateTo = isoDate(to);
-  $("date-from").value = state.dateFrom;
-  $("date-to").value = state.dateTo;
+  setDateTrigger("date-from", state.dateFrom);
+  setDateTrigger("date-to", state.dateTo);
+}
+
+const CAL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`;
+const MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const WEEKDAYS_ES = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"];
+
+const dp = { el: null, trigger: null, viewYear: 2026, viewMonth: 0, value: "", onSelect: null };
+
+function setDateTrigger(id, value) {
+  const btn = $(id);
+  if (!btn) return;
+  btn.dataset.value = value || "";
+  btn.innerHTML = `<span>${escapeHtml(value || "yyyy-mm-dd")}</span>${CAL_ICON}`;
+}
+
+function closeDatePicker() {
+  dp.el?.remove();
+  dp.el = null;
+  dp.trigger?.classList.remove("open");
+  dp.trigger = null;
+}
+
+function positionDatePicker(trigger, pop) {
+  const r = trigger.getBoundingClientRect();
+  const pw = pop.offsetWidth || 268;
+  const ph = pop.offsetHeight || 290;
+  let left = r.left;
+  if (left + pw > window.innerWidth - 12) left = Math.max(12, r.right - pw);
+  let top = r.bottom + 6;
+  if (top + ph > window.innerHeight - 12) top = Math.max(12, r.top - ph - 6);
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function renderDatePicker() {
+  if (!dp.el) return;
+  const todayStr = isoDate(new Date());
+  const dataDates = new Set(state.reports.map((r) => r.report_date));
+  const first = new Date(dp.viewYear, dp.viewMonth, 1);
+  const startOffset = (first.getDay() + 6) % 7; // Lunes = 0
+  const gridStart = new Date(dp.viewYear, dp.viewMonth, 1 - startOffset);
+
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+    const str = isoDate(d);
+    const cls = ["dp-day"];
+    if (d.getMonth() !== dp.viewMonth) cls.push("outside");
+    if (str === todayStr) cls.push("today");
+    if (str === dp.value) cls.push("selected");
+    if (dataDates.has(str)) cls.push("has-data");
+    cells.push(`<button type="button" class="${cls.join(" ")}" data-date="${str}">${d.getDate()}</button>`);
+  }
+
+  dp.el.innerHTML = `
+    <div class="dp-head">
+      <button type="button" class="dp-nav" data-dir="-1" aria-label="Mes anterior">‹</button>
+      <span class="dp-title">${MONTHS_ES[dp.viewMonth]} ${dp.viewYear}</span>
+      <button type="button" class="dp-nav" data-dir="1" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="dp-grid">
+      ${WEEKDAYS_ES.map((w) => `<span class="dp-wd">${w}</span>`).join("")}
+      ${cells.join("")}
+    </div>
+    <div class="dp-foot">
+      <button type="button" class="dp-today-btn" data-today="1">Hoy</button>
+    </div>
+  `;
+  positionDatePicker(dp.trigger, dp.el);
+}
+
+function openDatePicker(trigger, currentValue, onSelect) {
+  if (dp.trigger === trigger) {
+    closeDatePicker();
+    return;
+  }
+  closeDatePicker();
+  const ref = /^\d{4}-\d{2}-\d{2}$/.test(currentValue)
+    ? new Date(`${currentValue}T12:00:00`)
+    : new Date();
+  dp.trigger = trigger;
+  dp.value = currentValue || "";
+  dp.viewYear = ref.getFullYear();
+  dp.viewMonth = ref.getMonth();
+  dp.onSelect = onSelect;
+  trigger.classList.add("open");
+
+  const pop = document.createElement("div");
+  pop.className = "dp-popover";
+  pop.addEventListener("click", (e) => {
+    const nav = e.target.closest(".dp-nav");
+    if (nav) {
+      dp.viewMonth += Number(nav.dataset.dir);
+      if (dp.viewMonth < 0) { dp.viewMonth = 11; dp.viewYear -= 1; }
+      if (dp.viewMonth > 11) { dp.viewMonth = 0; dp.viewYear += 1; }
+      renderDatePicker();
+      return;
+    }
+    if (e.target.closest("[data-today]")) {
+      const todayStr = isoDate(new Date());
+      dp.onSelect(todayStr);
+      closeDatePicker();
+      return;
+    }
+    const dayBtn = e.target.closest(".dp-day");
+    if (dayBtn) {
+      dp.onSelect(dayBtn.dataset.date);
+      closeDatePicker();
+    }
+  });
+  document.body.appendChild(pop);
+  dp.el = pop;
+  renderDatePicker();
 }
 
 function getBucketKey(dateStr) {
@@ -396,7 +509,7 @@ function renderMainChart(rows) {
       onClick: (_evt, elements) => {
         if (elements.length && state.groupBy === "day") {
           state.timelineDate = buckets[elements[0].index];
-          $("timeline-date").value = state.timelineDate;
+          setDateTrigger("timeline-date", state.timelineDate);
           renderTimeline();
         }
       },
@@ -766,7 +879,7 @@ function applyDataset(data) {
   applyPreset(state.preset);
   if (!state.timelineDate || !state.reports.some((r) => r.report_date === state.timelineDate)) {
     state.timelineDate = state.reports[0]?.report_date || isoDate(new Date());
-    $("timeline-date").value = state.timelineDate;
+    setDateTrigger("timeline-date", state.timelineDate);
   }
 
   showView("dashboard");
@@ -866,17 +979,33 @@ function bindEvents() {
     });
   });
 
-  $("date-from").addEventListener("change", (e) => {
-    state.dateFrom = e.target.value;
-    document.querySelectorAll("#preset-buttons .seg-btn").forEach((b) => b.classList.remove("active"));
-    renderDashboard();
+  $("date-from").addEventListener("click", (e) => {
+    openDatePicker(e.currentTarget, state.dateFrom, (val) => {
+      state.dateFrom = val;
+      setDateTrigger("date-from", val);
+      document.querySelectorAll("#preset-buttons .seg-btn").forEach((b) => b.classList.remove("active"));
+      renderDashboard();
+    });
   });
 
-  $("date-to").addEventListener("change", (e) => {
-    state.dateTo = e.target.value;
-    document.querySelectorAll("#preset-buttons .seg-btn").forEach((b) => b.classList.remove("active"));
-    renderDashboard();
+  $("date-to").addEventListener("click", (e) => {
+    openDatePicker(e.currentTarget, state.dateTo, (val) => {
+      state.dateTo = val;
+      setDateTrigger("date-to", val);
+      document.querySelectorAll("#preset-buttons .seg-btn").forEach((b) => b.classList.remove("active"));
+      renderDashboard();
+    });
   });
+
+  document.addEventListener("click", (e) => {
+    if (dp.el && !dp.el.contains(e.target) && !dp.trigger?.contains(e.target)) {
+      closeDatePicker();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeDatePicker();
+  });
+  window.addEventListener("resize", closeDatePicker);
 
   document.querySelectorAll("#group-buttons .seg-btn").forEach((b) => {
     b.addEventListener("click", () => {
@@ -894,9 +1023,12 @@ function bindEvents() {
     });
   });
 
-  $("timeline-date").addEventListener("change", (e) => {
-    state.timelineDate = e.target.value;
-    renderTimeline();
+  $("timeline-date").addEventListener("click", (e) => {
+    openDatePicker(e.currentTarget, state.timelineDate, (val) => {
+      state.timelineDate = val;
+      setDateTrigger("timeline-date", val);
+      renderTimeline();
+    });
   });
 }
 

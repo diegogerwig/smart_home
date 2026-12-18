@@ -365,6 +365,8 @@ def parse_day_report(zone_id: str, target_date: date, report: dict[str, Any]) ->
         "max_inside_temp": round(max(temps), 2) if temps else None,
         "avg_humidity": avg_or_none(humids),
         "avg_outside_temp": avg_or_none(out_temps),
+        "min_outside_temp": round(min(out_temps), 2) if out_temps else None,
+        "max_outside_temp": round(max(out_temps), 2) if out_temps else None,
         "intervals": compact_intervals,
         "inside_temp_series": dedup_series(inside_series),
         "outside_temp_series": dedup_series(outside_series),

@@ -803,6 +803,15 @@ function renderDailyTempChart(target, dayStartMs, nextDayStartMs, activeZones) {
   });
 }
 
+function fmtTempRange(avg, min, max) {
+  if (avg == null) return "—";
+  const a = `${Number(avg).toFixed(1)}°`;
+  if (min == null && max == null) return a;
+  const lo = min != null ? Number(min).toFixed(1) : "—";
+  const hi = max != null ? Number(max).toFixed(1) : "—";
+  return `${a} (${lo} / ${hi})`;
+}
+
 function renderTable(rows) {
   const zoneMap = new Map(state.zones.map((z) => [z.zone_id, z.name]));
   const sorted = [...rows].sort(
@@ -812,8 +821,17 @@ function renderTable(rows) {
   $("detail-tbody").innerHTML = sorted
     .map((r) => {
       const zName = zoneMap.get(r.zone_id) || r.zone_id;
-      const tempRange =
-        r.avg_inside_temp != null ? `${Number(r.avg_inside_temp).toFixed(1)}° (${r.min_inside_temp ?? "—"} / ${r.max_inside_temp ?? "—"})` : "—";
+      const inRange = fmtTempRange(r.avg_inside_temp, r.min_inside_temp, r.max_inside_temp);
+      let outMin = r.min_outside_temp;
+      let outMax = r.max_outside_temp;
+      if ((outMin == null || outMax == null) && Array.isArray(r.outside_temp_series) && r.outside_temp_series.length) {
+        const vals = r.outside_temp_series.map((p) => Number(p[1])).filter((v) => !Number.isNaN(v));
+        if (vals.length) {
+          outMin = Math.min(...vals);
+          outMax = Math.max(...vals);
+        }
+      }
+      const outRange = fmtTempRange(r.avg_outside_temp, outMin, outMax);
       return `
         <tr>
           <td class="mono" style="text-align:left">${escapeHtml(fmtDate(r.report_date))}</td>
@@ -822,9 +840,9 @@ function renderTable(rows) {
           <td class="num">${fmtDecHours(r.low_seconds)}h</td>
           <td class="num">${fmtDecHours(r.medium_seconds)}h</td>
           <td class="num">${fmtDecHours(r.high_seconds)}h</td>
-          <td class="num">${escapeHtml(tempRange)}</td>
+          <td class="num">${escapeHtml(inRange)}</td>
           <td class="num">${fmtPct(r.avg_humidity)}</td>
-          <td class="num">${fmtTemp(r.avg_outside_temp)}</td>
+          <td class="num">${escapeHtml(outRange)}</td>
         </tr>
       `;
     })
@@ -890,11 +908,11 @@ function applyDataset(data) {
 function exportCsv() {
   const rows = getFilteredReports();
   const zoneMap = new Map(state.zones.map((z) => [z.zone_id, z.name]));
-  const header = ["fecha", "circuito", "horas_total", "horas_baja", "horas_media", "horas_alta", "temp_int_media", "temp_int_min", "temp_int_max", "humedad_media", "temp_ext_media"];
+  const header = ["fecha", "circuito", "horas_total", "horas_baja", "horas_media", "horas_alta", "temp_int_media", "temp_int_min", "temp_int_max", "humedad_media", "temp_ext_media", "temp_ext_min", "temp_ext_max"];
   const lines = [header.join(",")];
   for (const r of rows) {
     const zName = `"${String(zoneMap.get(r.zone_id) || r.zone_id).replaceAll('"', '""')}"`;
-    lines.push([r.report_date, zName, fmtDecHours(r.heating_seconds), fmtDecHours(r.low_seconds), fmtDecHours(r.medium_seconds), fmtDecHours(r.high_seconds), r.avg_inside_temp ?? "", r.min_inside_temp ?? "", r.max_inside_temp ?? "", r.avg_humidity ?? "", r.avg_outside_temp ?? ""].join(","));
+    lines.push([r.report_date, zName, fmtDecHours(r.heating_seconds), fmtDecHours(r.low_seconds), fmtDecHours(r.medium_seconds), fmtDecHours(r.high_seconds), r.avg_inside_temp ?? "", r.min_inside_temp ?? "", r.max_inside_temp ?? "", r.avg_humidity ?? "", r.avg_outside_temp ?? "", r.min_outside_temp ?? "", r.max_outside_temp ?? ""].join(","));
   }
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");

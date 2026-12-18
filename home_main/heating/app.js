@@ -1,6 +1,6 @@
 ﻿import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
 
-const ZONE_COLORS = ["#6fc4a0", "#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#818cf8", "#c084fc"];
+const ZONE_COLORS = ["#4b9c7e", "#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#818cf8", "#c084fc"];
 const STORAGE_KEY = "smart_home_main_heating_key_v1";
 const DATA_URL = "./data/tado.enc.json";
 
@@ -482,7 +482,7 @@ function renderMainChart(rows) {
     }));
   } else {
     const levels = [
-      { key: "low_seconds", label: "Baja", color: "#e0bb6e" },
+      { key: "low_seconds", label: "Baja", color: "#c9a14a" },
       { key: "medium_seconds", label: "Media", color: "#f97316" },
       { key: "high_seconds", label: "Alta", color: "#ef4444" },
     ];
@@ -514,7 +514,7 @@ function renderMainChart(rows) {
         }
       },
       plugins: {
-        legend: { labels: { color: "#c9d9e0", boxWidth: 12 } },
+        legend: { labels: { color: "#3b525c", boxWidth: 12 } },
         tooltip: {
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${fmtHours(ctx.parsed.y * 3600)} (${ctx.parsed.y.toFixed(2)} h)`,
@@ -522,11 +522,11 @@ function renderMainChart(rows) {
         },
       },
       scales: {
-        x: { stacked: true, ticks: { color: "#9eb4bf" }, grid: { display: false } },
+        x: { stacked: true, ticks: { color: "#5a737e" }, grid: { display: false } },
         y: {
           stacked: true,
-          ticks: { color: "#9eb4bf", callback: (v) => `${v}h` },
-          grid: { color: "rgba(194,219,228,0.08)" },
+          ticks: { color: "#5a737e", callback: (v) => `${v}h` },
+          grid: { color: "rgba(34,52,60,0.08)" },
         },
       },
     },
@@ -555,7 +555,7 @@ function renderDonutChart(rows) {
       maintainAspectRatio: false,
       cutout: "66%",
       plugins: {
-        legend: { position: "bottom", labels: { color: "#c9d9e0", boxWidth: 12 } },
+        legend: { position: "bottom", labels: { color: "#3b525c", boxWidth: 12 } },
         tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${fmtHours(ctx.parsed * 3600)}` } },
       },
     },
@@ -588,8 +588,8 @@ function renderTempChart(rows) {
               .map((r) => Number(r.avg_outside_temp));
             return vals.length ? Number((vals.reduce((a, c) => a + c, 0) / vals.length).toFixed(1)) : null;
           }),
-          borderColor: "#c9d9e0",
-          backgroundColor: "#c9d9e0",
+          borderColor: "#3b525c",
+          backgroundColor: "#3b525c",
           borderDash: [5, 4],
           tension: 0.3,
           pointRadius: 2.5,
@@ -600,11 +600,11 @@ function renderTempChart(rows) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#c9d9e0", boxWidth: 12 } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#3b525c", boxWidth: 12 } } },
       scales: {
-        x: { ticks: { color: "#9eb4bf" }, grid: { display: false } },
-        y: { position: "left", ticks: { color: "#9eb4bf", callback: (v) => `${v}h` }, grid: { color: "rgba(194,219,228,0.08)" } },
-        y1: { position: "right", ticks: { color: "#c9d9e0", callback: (v) => `${v}°` }, grid: { drawOnChartArea: false } },
+        x: { ticks: { color: "#5a737e" }, grid: { display: false } },
+        y: { position: "left", ticks: { color: "#5a737e", callback: (v) => `${v}h` }, grid: { color: "rgba(34,52,60,0.08)" } },
+        y1: { position: "right", ticks: { color: "#3b525c", callback: (v) => `${v}°` }, grid: { drawOnChartArea: false } },
       },
     },
   });
@@ -706,8 +706,8 @@ function renderDailyTempChart(target, dayStartMs, nextDayStartMs, activeZones) {
     datasets.push({
       label: "Exterior",
       data: outRec.rec.outside_temp_series.map(([m, c]) => ({ x: m, y: c })),
-      borderColor: "#c9d9e0",
-      backgroundColor: "#c9d9e0",
+      borderColor: "#3b525c",
+      backgroundColor: "#3b525c",
       borderWidth: 1.8,
       borderDash: [5, 4],
       tension: 0.25,
@@ -774,7 +774,7 @@ function renderDailyTempChart(target, dayStartMs, nextDayStartMs, activeZones) {
       maintainAspectRatio: false,
       interaction: { mode: "nearest", axis: "x", intersect: false },
       plugins: {
-        legend: { position: "bottom", labels: { color: "#c9d9e0", boxWidth: 14 } },
+        legend: { position: "bottom", labels: { color: "#3b525c", boxWidth: 14 } },
         tooltip: {
           callbacks: {
             title: (items) => (items.length ? `${target} ${fmtMinOfDay(items[0].parsed.x)}` : ""),
@@ -789,14 +789,14 @@ function renderDailyTempChart(target, dayStartMs, nextDayStartMs, activeZones) {
           max: dayMins,
           ticks: {
             stepSize: 120,
-            color: "#9eb4bf",
+            color: "#5a737e",
             callback: (v) => fmtMinOfDay(v),
           },
-          grid: { color: "rgba(194,219,228,0.08)" },
+          grid: { color: "rgba(34,52,60,0.08)" },
         },
         y: {
-          ticks: { color: "#9eb4bf", callback: (v) => `${v}°` },
-          grid: { color: "rgba(194,219,228,0.08)" },
+          ticks: { color: "#5a737e", callback: (v) => `${v}°` },
+          grid: { color: "rgba(34,52,60,0.08)" },
         },
       },
     },

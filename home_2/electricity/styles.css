@@ -1,4 +1,4 @@
-@import url("../../shared/theme.css");
+﻿@import url("../../shared/theme.css?v=soft1");
 
 .hourly-summary {
   display: flex;

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home 1 · Garaje</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Vista de inicio de sesión -->
+    <section id="view-login" class="auth-screen">
+      <div class="auth-card">
+        <div class="brand-mark">
+          <span class="bolt-dot"></span>
+          <div>
+            <h1 class="title-with-flag"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#d52b1e"/><path d="M0 0L30 20M30 0L0 20" stroke="#009b48" stroke-width="3.4"/><path d="M15 0V20M0 10H30" stroke="#ffffff" stroke-width="3.4"/></svg>Home 1</h1>
+            <p class="subtitle">Panel privado de electricidad (Garaje)</p>
+          </div>
+        </div>
+        <form id="login-form" class="stack">
+          <label class="field">
+            <span>Usuario</span>
+            <input type="text" id="login-user" autocomplete="username" required />
+          </label>
+          <label class="field">
+            <span>Contraseña</span>
+            <input type="password" id="login-password" autocomplete="current-password" required />
+          </label>
+          <label class="check-field">
+            <input type="checkbox" id="login-remember" />
+            <span>Recordar sesión en este navegador</span>
+          </label>
+          <p id="login-error" class="error-text hidden"></p>
+          <button type="submit" id="login-submit" class="btn btn-primary">Desbloquear</button>
+        </form>
+        <p class="muted small center">
+          Descifrado local AES-256-GCM en tu navegador · <a class="link" href="../../">Índice</a> · <a class="link" href="../heating/">Calefacción</a> · <a class="link" href="../electricity/">Vivienda</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- Vista sin datos cifrados todavía -->
+    <section id="view-nodata" class="auth-screen hidden">
+      <div class="auth-card">
+        <div class="brand-mark">
+          <span class="bolt-dot"></span>
+          <h1>Sin datos sincronizados</h1>
+        </div>
+        <p class="muted">
+          Todavía no hay datos sincronizados. Configura los secrets correspondientes y ejecuta el workflow de sincronización en GitHub Actions para generar el primer archivo cifrado.
+        </p>
+        <div class="row-gap">
+          <button id="btn-retry-nodata" class="btn btn-primary">Reintentar</button>
+          <a class="btn btn-ghost link-btn" href="../heating/">Calefacción</a>
+          <a class="btn btn-ghost link-btn" href="../electricity/">Vivienda</a>
+          <a class="btn btn-ghost link-btn" href="../../">← Inicio</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard principal -->
+    <div id="view-dashboard" class="dashboard hidden">
+      <header class="topbar">
+        <div class="brand-mark">
+          <span class="bolt-dot"></span>
+          <div>
+            <div class="title-with-flag"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#d52b1e"/><path d="M0 0L30 20M30 0L0 20" stroke="#009b48" stroke-width="3.4"/><path d="M15 0V20M0 10H30" stroke="#ffffff" stroke-width="3.4"/></svg><h1 id="home-title">Home 1 · Garaje</h1></div>
+            <div class="meta-line">
+              <span id="badge-supply" class="badge hidden"></span>
+              <span id="sync-status" class="muted small">Cargando estado…</span>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <nav class="app-switch" aria-label="Cambiar de módulo">
+            <a class="app-switch-item" href="../heating/"><span class="switch-dot dot-heat"></span>Calefacción</a>
+            <a class="app-switch-item" href="../electricity/"><span class="switch-dot dot-elec"></span>Vivienda</a>
+            <span class="app-switch-item active" aria-current="page"><span class="switch-dot dot-garage"></span>Garaje</span>
+          </nav>
+          <a class="btn btn-ghost link-btn" href="../../" title="Volver al índice">← Inicio</a>
+          <button id="btn-refresh" class="btn btn-ghost" title="Recargar datos">↻ Actualizar</button>
+          <button id="btn-logout" class="btn btn-ghost">Salir</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Filtros -->
+        <section class="panel controls-panel">
+          <div class="controls-row">
+            <div class="segmented" id="preset-buttons" role="group" aria-label="Rango de fechas">
+              <button data-preset="7" class="seg-btn">7 días</button>
+              <button data-preset="14" class="seg-btn">14 días</button>
+              <button data-preset="30" class="seg-btn active">30 días</button>
+              <button data-preset="this-month" class="seg-btn">Este mes</button>
+              <button data-preset="last-month" class="seg-btn">Mes pasado</button>
+              <button data-preset="cycle" class="seg-btn">Ciclo factura</button>
+              <button data-preset="365" class="seg-btn">12 meses</button>
+              <button data-preset="all" class="seg-btn">Todo</button>
+            </div>
+            <div class="date-inputs">
+              <input type="date" id="date-from" class="date-input" aria-label="Fecha inicio" />
+              <span class="muted">→</span>
+              <input type="date" id="date-to" class="date-input" aria-label="Fecha fin" />
+            </div>
+          </div>
+          <div class="controls-row">
+            <div id="period-chips" class="chips">
+              <button type="button" class="chip active" data-period="P1"><span class="chip-dot dot-p1"></span>P1 Punta</button>
+              <button type="button" class="chip active" data-period="P2"><span class="chip-dot dot-p2"></span>P2 Llano</button>
+              <button type="button" class="chip active" data-period="P3"><span class="chip-dot dot-p3"></span>P3 Valle</button>
+            </div>
+            <div class="segmented" id="group-buttons" role="group" aria-label="Agrupación">
+              <button data-group="day" class="seg-btn active">Día</button>
+              <button data-group="week" class="seg-btn">Semana</button>
+              <button data-group="month" class="seg-btn">Mes</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Estado vacío -->
+        <section id="empty-state" class="panel empty-state hidden">
+          <h2>Todavía no hay datos en este rango</h2>
+          <p class="muted">
+            Amplía el rango de fechas o ejecuta el workflow de sincronización en GitHub Actions.
+          </p>
+        </section>
+
+        <!-- KPIs -->
+        <section id="kpi-grid" class="kpi-grid"></section>
+
+        <!-- Gráfica principal -->
+        <section class="panel chart-panel">
+          <div class="panel-header">
+            <div>
+              <h2 id="main-chart-title">Consumo eléctrico</h2>
+              <p class="muted small">Haz clic en cualquier día para inspeccionar su curva horaria (24 h).</p>
+            </div>
+            <div class="row-gap">
+              <div class="segmented" id="metric-buttons">
+                <button data-metric="kwh" class="seg-btn active">kWh</button>
+                <button data-metric="eur" class="seg-btn">Coste €</button>
+              </div>
+              <div class="segmented" id="stack-buttons">
+                <button data-stack="period" class="seg-btn active">Por tramo</button>
+                <button data-stack="total" class="seg-btn">Total</button>
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap chart-lg">
+            <canvas id="chart-main"></canvas>
+          </div>
+        </section>
+
+        <!-- Gráficas secundarias -->
+        <div class="two-col">
+          <section class="panel chart-panel">
+            <div class="panel-header">
+              <h2>Reparto por tramo (2.0TD)</h2>
+            </div>
+            <div class="chart-wrap chart-md">
+              <canvas id="chart-donut"></canvas>
+            </div>
+          </section>
+          <section class="panel chart-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Potencia máxima (maxímetro)</h2>
+                <p class="muted small">Picos mensuales frente a la potencia contratada.</p>
+              </div>
+            </div>
+            <p id="maxpower-empty" class="muted small hidden">
+              Sin registros de maxímetro todavía.
+            </p>
+            <div id="maxpower-wrap" class="chart-wrap chart-md">
+              <canvas id="chart-maxpower"></canvas>
+            </div>
+          </section>
+        </div>
+
+        <!-- Curva horaria 24h -->
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Curva horaria del día (24 h)</h2>
+              <p id="hourly-subtitle" class="muted small">Consumo por hora coloreado según tramo 2.0TD (hora local).</p>
+            </div>
+            <div class="row-gap">
+              <div class="legend-inline">
+                <span><i class="swatch dot-p1"></i>Punta</span>
+                <span><i class="swatch dot-p2"></i>Llano</span>
+                <span><i class="swatch dot-p3"></i>Valle</span>
+              </div>
+              <input type="date" id="hourly-date" class="date-input" aria-label="Día de la curva horaria" />
+            </div>
+          </div>
+          <div id="hourly-summary" class="hourly-summary"></div>
+          <div class="chart-wrap chart-md">
+            <canvas id="chart-hourly"></canvas>
+          </div>
+        </section>
+
+        <!-- Tarifa y simulador -->
+        <section class="panel">
+          <details id="tariff-details">
+            <summary class="panel-summary">
+              <div>
+                <h2>Tarifa actual y simulador de ahorro</h2>
+                <p class="muted small">Precios guardados solo en este navegador (sin impuestos). Ajusta y compara con otra tarifa.</p>
+              </div>
+              <span id="sim-badge" class="badge"></span>
+            </summary>
+            <div class="tariff-grid">
+              <div class="tariff-col">
+                <h3>Tarifa actual</h3>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Energía P1 (€/kWh)</span>
+                    <input type="number" step="0.000001" id="cfg-p1" />
+                  </label>
+                  <label class="field">
+                    <span>Energía P2 (€/kWh)</span>
+                    <input type="number" step="0.000001" id="cfg-p2" />
+                  </label>
+                  <label class="field">
+                    <span>Energía P3 (€/kWh)</span>
+                    <input type="number" step="0.000001" id="cfg-p3" />
+                  </label>
+                  <label class="field">
+                    <span>Potencia P1 (kW)</span>
+                    <input type="number" step="0.1" id="cfg-kw-p1" />
+                  </label>
+                  <label class="field">
+                    <span>Potencia P2 (kW)</span>
+                    <input type="number" step="0.1" id="cfg-kw-p2" />
+                  </label>
+                  <label class="field">
+                    <span>Día cierre factura</span>
+                    <input type="number" min="1" max="28" step="1" id="cfg-billing-day" />
+                  </label>
+                  <label class="field">
+                    <span>Precio pot. P1 (€/kW·día)</span>
+                    <input type="number" step="0.000001" id="cfg-pk-p1" />
+                  </label>
+                  <label class="field">
+                    <span>Precio pot. P2 (€/kW·día)</span>
+                    <input type="number" step="0.000001" id="cfg-pk-p2" />
+                  </label>
+                  <label class="field">
+                    <span>Extras (€/mes)</span>
+                    <input type="number" step="0.01" id="cfg-extra" />
+                  </label>
+                  <label class="field">
+                    <span>Bono social (€/día)</span>
+                    <input type="number" step="0.000001" id="cfg-bono" />
+                  </label>
+                  <label class="field">
+                    <span>Alquiler (€/día)</span>
+                    <input type="number" step="0.000001" id="cfg-rent" />
+                  </label>
+                  <label class="field">
+                    <span>IVA (%)</span>
+                    <input type="number" step="1" id="cfg-iva" />
+                  </label>
+                </div>
+              </div>
+              <div class="tariff-col">
+                <h3>Simulador alternativo (comparativa)</h3>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Alt. P1 (€/kWh)</span>
+                    <input type="number" step="0.000001" id="sim-p1" />
+                  </label>
+                  <label class="field">
+                    <span>Alt. P2 (€/kWh)</span>
+                    <input type="number" step="0.000001" id="sim-p2" />
+                  </label>
+                  <label class="field">
+                    <span>Alt. P3 (€/kWh)</span>
+                    <input type="number" step="0.000001" id="sim-p3" />
+                  </label>
+                  <label class="field">
+                    <span>Alt. pot. P1 (kW)</span>
+                    <input type="number" step="0.1" id="sim-kw-p1" />
+                  </label>
+                  <label class="field">
+                    <span>Alt. pot. P2 (kW)</span>
+                    <input type="number" step="0.1" id="sim-kw-p2" />
+                  </label>
+                  <label class="field">
+                    <span>Alt. extras (€/mes)</span>
+                    <input type="number" step="0.01" id="sim-extra" />
+                  </label>
+                </div>
+                <div id="sim-result" class="sim-result"></div>
+                <div class="row-gap" style="margin-top: 0.75rem;">
+                  <button type="button" id="btn-save-tariff" class="btn btn-primary">Aplicar y guardar</button>
+                  <button type="button" id="btn-reset-tariff" class="btn btn-ghost">Restaurar valores</button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- Tabla detallada -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Detalle diario</h2>
+            <button id="btn-export-csv" class="btn btn-ghost">↓ Exportar CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th class="num">Total (kWh)</th>
+                  <th class="num">Punta P1</th>
+                  <th class="num">Llano P2</th>
+                  <th class="num">Valle P3</th>
+                  <th class="num">Coste est. (€)</th>
+                  <th>Lectura</th>
+                </tr>
+              </thead>
+              <tbody id="detail-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

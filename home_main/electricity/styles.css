@@ -224,6 +224,7 @@ input:focus { border-color: var(--accent); }
 
 .dot-heat { background: #f97316; }
 .dot-elec { background: #38bdf8; }
+.dot-garage { background: #2dd4bf; }
 
 .title-with-flag {
   display: inline-flex;

@@ -38,6 +38,7 @@ jobs:
       DATADIS_PASSWORD: ${{ secrets.HOME_MAIN_DATADIS_PASSWORD }}
       DATADIS_CUPS: ${{ secrets.HOME_MAIN_DATADIS_CUPS }}
       DATADIS_AUTHORIZED_NIF: ${{ secrets.HOME_MAIN_DATADIS_AUTHORIZED_NIF }}
+      REQUIRE_CUPS: "true"
       MONTHS_BACK: ${{ github.event.inputs.months_back || '2' }}
       FORCE_SYNC: ${{ github.event.inputs.force || 'false' }}
 

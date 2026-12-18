@@ -20,7 +20,7 @@
           <span class="bolt-dot"></span>
           <div>
             <h1 class="title-with-flag"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#d52b1e"/><path d="M0 0L30 20M30 0L0 20" stroke="#009b48" stroke-width="3.4"/><path d="M15 0V20M0 10H30" stroke="#ffffff" stroke-width="3.4"/></svg>Home 1</h1>
-            <p class="subtitle">Panel privado de electricidad</p>
+            <p class="subtitle">Panel privado de electricidad (Vivienda)</p>
           </div>
         </div>
         <form id="login-form" class="stack">
@@ -40,7 +40,7 @@
           <button type="submit" id="login-submit" class="btn btn-primary">Desbloquear</button>
         </form>
         <p class="muted small center">
-          Descifrado local AES-256-GCM en tu navegador · <a class="link" href="../../">Índice</a> · <a class="link" href="../heating/">Calefacción</a>
+          Descifrado local AES-256-GCM en tu navegador · <a class="link" href="../../">Índice</a> · <a class="link" href="../heating/">Calefacción</a> · <a class="link" href="../garage/">Garaje</a>
         </p>
       </div>
     </section>
@@ -58,6 +58,7 @@
         <div class="row-gap">
           <button id="btn-retry-nodata" class="btn btn-primary">Reintentar</button>
           <a class="btn btn-ghost link-btn" href="../heating/">Calefacción</a>
+          <a class="btn btn-ghost link-btn" href="../garage/">Garaje</a>
           <a class="btn btn-ghost link-btn" href="../../">← Inicio</a>
         </div>
       </div>
@@ -79,7 +80,8 @@
         <div class="topbar-actions">
           <nav class="app-switch" aria-label="Cambiar de módulo">
             <a class="app-switch-item" href="../heating/"><span class="switch-dot dot-heat"></span>Calefacción</a>
-            <span class="app-switch-item active" aria-current="page"><span class="switch-dot dot-elec"></span>Electricidad</span>
+            <span class="app-switch-item active" aria-current="page"><span class="switch-dot dot-elec"></span>Vivienda</span>
+            <a class="app-switch-item" href="../garage/"><span class="switch-dot dot-garage"></span>Garaje</a>
           </nav>
           <a class="btn btn-ghost link-btn" href="../../" title="Volver al índice">← Inicio</a>
           <button id="btn-refresh" class="btn btn-ghost" title="Recargar datos">↻ Actualizar</button>

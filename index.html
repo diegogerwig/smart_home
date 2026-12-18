@@ -184,6 +184,12 @@
       color: var(--muted);
     }
 
+    .cell-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
     .cell-card {
       display: flex;
       flex-direction: column;
@@ -208,6 +214,10 @@
 
     .cell-card.active.elec:hover {
       border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .cell-card.active.garage:hover {
+      border-color: rgba(45, 212, 191, 0.6);
     }
 
     .cell-card.pending {
@@ -364,13 +374,22 @@
             </td>
             <td>
               <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
-              <a class="cell-card active elec" href="./home_main/electricity/">
-                <div class="cell-top">
-                  <span class="cell-provider">Electricidad</span>
-                  <span class="status status-live">Abrir →</span>
-                </div>
-                <span class="cell-desc">Consumo horario, histórico y costes.</span>
-              </a>
+              <div class="cell-stack">
+                <a class="cell-card active elec" href="./home_main/electricity/">
+                  <div class="cell-top">
+                    <span class="cell-provider">Vivienda</span>
+                    <span class="status status-live">Abrir →</span>
+                  </div>
+                  <span class="cell-desc">Consumo horario, histórico y costes.</span>
+                </a>
+                <a class="cell-card active garage" href="./home_main/garage/">
+                  <div class="cell-top">
+                    <span class="cell-provider">Garaje</span>
+                    <span class="status status-live">Abrir →</span>
+                  </div>
+                  <span class="cell-desc">Contador independiente de garaje.</span>
+                </a>
+              </div>
             </td>
           </tr>
 

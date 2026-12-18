@@ -521,6 +521,7 @@ def main() -> int:
     parser.add_argument("--months-back", type=int, default=int(os.getenv("MONTHS_BACK", "2")))
     parser.add_argument("--max-requests", type=int, default=int(os.getenv("MAX_REQUESTS_PER_RUN", "40")))
     parser.add_argument("--cups", default=os.getenv("DATADIS_CUPS", ""))
+    parser.add_argument("--require-cups", action="store_true", default=os.getenv("REQUIRE_CUPS", "false").lower() == "true")
     parser.add_argument("--force", action="store_true", default=os.getenv("FORCE_SYNC", "false").lower() == "true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -541,6 +542,9 @@ def main() -> int:
         return 1
     if not datadis_user or not datadis_pass:
         print("ERROR: Define DATADIS_USERNAME y DATADIS_PASSWORD.", file=sys.stderr)
+        return 1
+    if args.require_cups and not normalize_cups(args.cups):
+        print("ERROR: Define DATADIS_CUPS para evitar mezclar contadores de la misma cuenta.", file=sys.stderr)
         return 1
 
     try:

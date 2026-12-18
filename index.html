@@ -20,6 +20,7 @@
       --muted: #94a3b8;
       --heat: #f97316;
       --elec: #38bdf8;
+      --gas: #f59e0b;
       --ok: #34d399;
       --radius: 14px;
       --radius-sm: 10px;
@@ -44,7 +45,7 @@
 
     main {
       width: 100%;
-      max-width: 900px;
+      max-width: 1100px;
       display: flex;
       flex-direction: column;
       gap: 1.5rem;
@@ -128,8 +129,8 @@
       padding-bottom: 0.85rem;
     }
 
-    .col-home { width: 28%; }
-    .col-app { width: 36%; }
+    .col-home { width: 19%; }
+    .col-app { width: 27%; }
 
     .col-head {
       display: inline-flex;
@@ -147,6 +148,7 @@
 
     .dot-heat { background: var(--heat); }
     .dot-elec { background: var(--elec); }
+    .dot-gas { background: var(--gas); }
 
     .home-cell {
       background: rgba(255, 255, 255, 0.012);
@@ -218,6 +220,10 @@
 
     .cell-card.active.garage:hover {
       border-color: rgba(45, 212, 191, 0.6);
+    }
+
+    .cell-card.active.gas:hover {
+      border-color: rgba(245, 158, 11, 0.6);
     }
 
     .cell-card.pending {
@@ -347,6 +353,9 @@
             <th class="col-app" scope="col">
               <span class="col-head"><span class="dot dot-elec"></span>Electricidad</span>
             </th>
+            <th class="col-app" scope="col">
+              <span class="col-head"><span class="dot dot-gas"></span>Gas</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -391,6 +400,16 @@
                 </a>
               </div>
             </td>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
+              <a class="cell-card active gas" href="./home_main/gas/">
+                <div class="cell-top">
+                  <span class="cell-provider">Gas</span>
+                  <span class="status status-live">Abrir →</span>
+                </div>
+                <span class="cell-desc">Histórico de facturas, kWh, m³ y costes.</span>
+              </a>
+            </td>
           </tr>
 
           <!-- Home 2 -->
@@ -431,6 +450,16 @@
                 <span class="cell-desc">Consumo horario, histórico y costes.</span>
               </a>
             </td>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
+              <div class="cell-card pending" aria-disabled="true">
+                <div class="cell-top">
+                  <span class="cell-provider">Gas</span>
+                  <span class="status status-soon">—</span>
+                </div>
+                <span class="cell-desc">No disponible.</span>
+              </div>
+            </td>
           </tr>
 
           <!-- Home 3 -->
@@ -468,6 +497,16 @@
                 <div class="cell-top">
                   <span class="cell-provider">Electricidad</span>
                   <span class="status status-soon">Pendiente</span>
+                </div>
+                <span class="cell-desc">No disponible.</span>
+              </div>
+            </td>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
+              <div class="cell-card pending" aria-disabled="true">
+                <div class="cell-top">
+                  <span class="cell-provider">Gas</span>
+                  <span class="status status-soon">—</span>
                 </div>
                 <span class="cell-desc">No disponible.</span>
               </div>

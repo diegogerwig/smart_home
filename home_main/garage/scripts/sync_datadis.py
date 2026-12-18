@@ -519,6 +519,7 @@ def load_existing_dataset(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincroniza consumo eléctrico de Datadis en JSON cifrado AES-256-GCM.")
     parser.add_argument("--months-back", type=int, default=int(os.getenv("MONTHS_BACK", "2")))
+    parser.add_argument("--initial-months-back", type=int, default=int(os.getenv("INITIAL_MONTHS_BACK", "24")))
     parser.add_argument("--max-requests", type=int, default=int(os.getenv("MAX_REQUESTS_PER_RUN", "40")))
     parser.add_argument("--cups", default=os.getenv("DATADIS_CUPS", ""))
     parser.add_argument("--require-cups", action="store_true", default=os.getenv("REQUIRE_CUPS", "false").lower() == "true")
@@ -592,7 +593,13 @@ def main() -> int:
             print(f"AVISO: No se pudo obtener el detalle de contrato ({exc}).", file=sys.stderr)
 
     today = date.today()
-    months = iter_months_back(today, min(max(1, args.months_back), 24))
+    prev_backfill = int(dataset.get("backfill_months") or 0)
+    needs_backfill = args.initial_months_back > 0 and prev_backfill < args.initial_months_back
+    requested_months = max(args.months_back, args.initial_months_back) if needs_backfill else args.months_back
+    effective_months = min(max(1, requested_months), 24)
+    months = iter_months_back(today, effective_months)
+    if needs_backfill:
+        print(f"Carga histórica inicial pendiente (prev={prev_backfill}): solicitando hasta {effective_months} meses.")
     months_fetched = 0
     months_skipped = 0
     days_updated = 0
@@ -631,7 +638,7 @@ def main() -> int:
             days_updated += 1
 
     # Potencias máximas (maxímetro)
-    mp_months = iter_months_back(today, min(max(12, args.months_back), 24))
+    mp_months = iter_months_back(today, min(max(12, effective_months), 24))
     start_y, start_m = mp_months[-1]
     end_y, end_m = mp_months[0]
     try:
@@ -666,8 +673,10 @@ def main() -> int:
         + "."
     )
 
+    new_backfill = max(prev_backfill, effective_months) if (rate_limited == 0 and errors == 0) else prev_backfill
     new_dataset = {
         "updated_at": utc_now_iso(),
+        "backfill_months": new_backfill,
         "supply": {
             "cups_masked": mask_cups(cups),
             "distributor": distributor_name,
@@ -697,7 +706,12 @@ def main() -> int:
         new_days_json = json.dumps(sorted_days, separators=(",", ":"), sort_keys=True)
         prev_mp_json = json.dumps(dataset.get("max_power", []), separators=(",", ":"), sort_keys=True)
         new_mp_json = json.dumps(max_power_list, separators=(",", ":"), sort_keys=True)
-        data_changed = (prev_days_json != new_days_json) or (prev_mp_json != new_mp_json) or not DATA_ENC_FILE.exists()
+        data_changed = (
+            (prev_days_json != new_days_json)
+            or (prev_mp_json != new_mp_json)
+            or (new_backfill != prev_backfill)
+            or not DATA_ENC_FILE.exists()
+        )
         if data_changed or reuse_salt is None or args.force:
             enc_envelope = encrypt_with_password(new_dataset, dash_user, dash_pass, salt=reuse_salt)
             DATA_ENC_FILE.write_text(json.dumps(enc_envelope, separators=(",", ":")) + "\n", encoding="utf-8")

@@ -51,6 +51,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Siempre usar el último commit de main (evita leer un token.enc.json antiguo al pulsar "Re-run jobs")
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -72,6 +75,7 @@ jobs:
           git add -f home_main/heating/data/tado.enc.json home_main/heating/data/token.enc.json 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore(home_main/heating): sync encrypted tado° report ($(date +'%Y-%m-%d %H:%M %Z'))"
+            git pull --rebase origin main
             git push
           else
             echo "No encrypted data changes to commit."

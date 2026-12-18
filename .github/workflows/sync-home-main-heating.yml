@@ -6,7 +6,8 @@ on:
     # Usamos minutos fuera de hora punta para evitar retrasos de GitHub Actions cerca de medianoche UTC.
     - cron: "47 21,22 * * *"
     - cron: "17 22 * * *"
-    - cron: "23 7,13,18 * * *"
+    # Refrescos diurnos de respaldo cada ~2-3 h por si GitHub Actions descarta algún cron en hora punta.
+    - cron: "19 6,9,12,15,17,19 * * *"
   workflow_dispatch:
     inputs:
       days_back:

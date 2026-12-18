@@ -70,6 +70,23 @@ function escapeHtml(str) {
     .replaceAll("'", "&#39;");
 }
 
+function fixMojibake(str) {
+  const text = String(str ?? "");
+  if (!text || !/[ÃÂ]/.test(text)) return text;
+  try {
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      if (code > 255) return text;
+      bytes[i] = code;
+    }
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return decoded || text;
+  } catch {
+    return text;
+  }
+}
+
 function showView(name) {
   for (const id of ["view-login", "view-nodata", "view-dashboard"]) {
     $(id).classList.toggle("hidden", id !== `view-${name}`);
@@ -229,14 +246,11 @@ function period20td(iso, hourIdx) {
   return "P2";
 }
 
-function isoWeekKey(iso) {
+function weekStartIso(iso) {
   const d = parseIso(iso);
-  const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const dayNum = tmp.getUTCDay() || 7;
-  tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil(((tmp - yearStart) / 86400000 + 1) / 7);
-  return `${tmp.getUTCFullYear()}-S${String(weekNo).padStart(2, "0")}`;
+  const day = (d.getDay() + 6) % 7; // Lunes = 0
+  d.setDate(d.getDate() - day);
+  return isoDate(d);
 }
 
 function fmtNum(v, dec = 2) {
@@ -254,7 +268,118 @@ function fmtDateTime(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${isoDate(d)} ${hh}:${mm}`;
+}
+
+// --- Selector de fecha (siempre YYYY-MM-DD) ---
+const CAL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`;
+const MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const WEEKDAYS_ES = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"];
+const dp = { el: null, trigger: null, viewYear: 2026, viewMonth: 0, value: "", onSelect: null };
+
+function setDateTrigger(id, value) {
+  const btn = $(id);
+  if (!btn) return;
+  btn.dataset.value = value || "";
+  btn.innerHTML = `<span>${escapeHtml(value || "yyyy-mm-dd")}</span>${CAL_ICON}`;
+}
+
+function closeDatePicker() {
+  dp.el?.remove();
+  dp.el = null;
+  dp.trigger?.classList.remove("open");
+  dp.trigger = null;
+}
+
+function positionDatePicker(trigger, pop) {
+  const r = trigger.getBoundingClientRect();
+  const pw = pop.offsetWidth || 268;
+  const ph = pop.offsetHeight || 290;
+  let left = r.left;
+  if (left + pw > window.innerWidth - 12) left = Math.max(12, r.right - pw);
+  let top = r.bottom + 6;
+  if (top + ph > window.innerHeight - 12) top = Math.max(12, r.top - ph - 6);
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function renderDatePicker() {
+  if (!dp.el) return;
+  const todayStr = isoDate(new Date());
+  const first = new Date(dp.viewYear, dp.viewMonth, 1);
+  const startOffset = (first.getDay() + 6) % 7;
+  const gridStart = new Date(dp.viewYear, dp.viewMonth, 1 - startOffset);
+
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+    const str = isoDate(d);
+    const cls = ["dp-day"];
+    if (d.getMonth() !== dp.viewMonth) cls.push("outside");
+    if (str === todayStr) cls.push("today");
+    if (str === dp.value) cls.push("selected");
+    if (state.daysByDate.has(str)) cls.push("has-data");
+    cells.push(`<button type="button" class="${cls.join(" ")}" data-date="${str}">${d.getDate()}</button>`);
+  }
+
+  dp.el.innerHTML = `
+    <div class="dp-head">
+      <button type="button" class="dp-nav" data-dir="-1" aria-label="Mes anterior">‹</button>
+      <span class="dp-title">${MONTHS_ES[dp.viewMonth]} ${dp.viewYear}</span>
+      <button type="button" class="dp-nav" data-dir="1" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="dp-grid">
+      ${WEEKDAYS_ES.map((w) => `<span class="dp-wd">${w}</span>`).join("")}
+      ${cells.join("")}
+    </div>
+    <div class="dp-foot">
+      <button type="button" class="dp-today-btn" data-today="1">Hoy</button>
+    </div>
+  `;
+  positionDatePicker(dp.trigger, dp.el);
+}
+
+function openDatePicker(trigger, currentValue, onSelect) {
+  if (dp.trigger === trigger) {
+    closeDatePicker();
+    return;
+  }
+  closeDatePicker();
+  const ref = /^\d{4}-\d{2}-\d{2}$/.test(currentValue) ? parseIso(currentValue) : new Date();
+  dp.trigger = trigger;
+  dp.value = currentValue || "";
+  dp.viewYear = ref.getFullYear();
+  dp.viewMonth = ref.getMonth();
+  dp.onSelect = onSelect;
+  trigger.classList.add("open");
+
+  const pop = document.createElement("div");
+  pop.className = "dp-popover";
+  pop.addEventListener("click", (e) => {
+    const nav = e.target.closest(".dp-nav");
+    if (nav) {
+      dp.viewMonth += Number(nav.dataset.dir);
+      if (dp.viewMonth < 0) { dp.viewMonth = 11; dp.viewYear -= 1; }
+      if (dp.viewMonth > 11) { dp.viewMonth = 0; dp.viewYear += 1; }
+      renderDatePicker();
+      return;
+    }
+    if (e.target.closest("[data-today]")) {
+      dp.onSelect(isoDate(new Date()));
+      closeDatePicker();
+      return;
+    }
+    const dayBtn = e.target.closest(".dp-day");
+    if (dayBtn) {
+      dp.onSelect(dayBtn.dataset.date);
+      closeDatePicker();
+    }
+  });
+  document.body.appendChild(pop);
+  dp.el = pop;
+  renderDatePicker();
 }
 
 // --- Filtering & Grouping ---
@@ -289,8 +414,8 @@ function applyPreset(preset) {
     state.dateTo = latest;
   }
 
-  $("date-from").value = state.dateFrom;
-  $("date-to").value = state.dateTo;
+  setDateTrigger("date-from", state.dateFrom);
+  setDateTrigger("date-to", state.dateTo);
   for (const btn of document.querySelectorAll("#preset-buttons .seg-btn")) {
     btn.classList.toggle("active", btn.dataset.preset === preset);
   }
@@ -307,7 +432,7 @@ function groupDays(days) {
     const key = state.groupBy === "month"
       ? d.date.slice(0, 7)
       : state.groupBy === "week"
-        ? isoWeekKey(d.date)
+        ? weekStartIso(d.date)
         : d.date;
     let g = map.get(key);
     if (!g) {
@@ -328,14 +453,14 @@ function renderHeader() {
   const s = state.supply || {};
   const badge = $("badge-supply");
   if (s.distributor || s.cups_masked) {
-    badge.textContent = [s.distributor, s.tariff, s.cups_masked].filter(Boolean).join(" · ");
+    badge.textContent = [fixMojibake(s.distributor), fixMojibake(s.tariff), s.cups_masked].filter(Boolean).join(" · ");
     badge.classList.remove("hidden");
   }
   const ls = state.lastSync || {};
   const statusEl = $("sync-status");
   if (ls.finished_at) {
     const latestDay = state.days.length ? state.days[state.days.length - 1].date : "—";
-    statusEl.textContent = `Última sync: ${fmtDateTime(ls.finished_at)} · Último dato: ${latestDay} (${state.days.length} días)`;
+    statusEl.textContent = `Última sincronización: ${fmtDateTime(ls.finished_at)} · Último dato: ${latestDay} (${state.days.length} días)`;
   } else {
     statusEl.textContent = `${state.days.length} días cargados`;
   }
@@ -455,7 +580,7 @@ function renderMainChart(days) {
         const g = groups[elements[0].index];
         if (g?.sampleDate) {
           state.hourlyDate = g.sampleDate;
-          $("hourly-date").value = g.sampleDate;
+          setDateTrigger("hourly-date", g.sampleDate);
           renderHourlyChart();
           $("chart-hourly").scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
@@ -702,7 +827,7 @@ function renderAll() {
   renderMaxPower();
   if (!state.hourlyDate || !state.daysByDate.has(state.hourlyDate)) {
     state.hourlyDate = days.length ? days[days.length - 1].date : (state.days.length ? state.days[state.days.length - 1].date : "");
-    $("hourly-date").value = state.hourlyDate;
+    setDateTrigger("hourly-date", state.hourlyDate);
   }
   renderHourlyChart();
   renderSimulator(days);
@@ -853,15 +978,21 @@ function bindEvents() {
     if (btn?.dataset.preset) applyPreset(btn.dataset.preset);
   });
 
-  $("date-from").addEventListener("change", (e) => {
-    state.dateFrom = e.target.value;
-    for (const b of document.querySelectorAll("#preset-buttons .seg-btn")) b.classList.remove("active");
-    renderAll();
+  $("date-from").addEventListener("click", (e) => {
+    openDatePicker(e.currentTarget, state.dateFrom, (val) => {
+      state.dateFrom = val;
+      setDateTrigger("date-from", val);
+      for (const b of document.querySelectorAll("#preset-buttons .seg-btn")) b.classList.remove("active");
+      renderAll();
+    });
   });
-  $("date-to").addEventListener("change", (e) => {
-    state.dateTo = e.target.value;
-    for (const b of document.querySelectorAll("#preset-buttons .seg-btn")) b.classList.remove("active");
-    renderAll();
+  $("date-to").addEventListener("click", (e) => {
+    openDatePicker(e.currentTarget, state.dateTo, (val) => {
+      state.dateTo = val;
+      setDateTrigger("date-to", val);
+      for (const b of document.querySelectorAll("#preset-buttons .seg-btn")) b.classList.remove("active");
+      renderAll();
+    });
   });
 
   $("period-chips").addEventListener("click", (e) => {
@@ -903,16 +1034,26 @@ function bindEvents() {
     renderMainChart(getFilteredDays());
   });
 
-  $("hourly-date").addEventListener("change", (e) => {
-    state.hourlyDate = e.target.value;
-    renderHourlyChart();
+  $("hourly-date").addEventListener("click", (e) => {
+    openDatePicker(e.currentTarget, state.hourlyDate, (val) => {
+      state.hourlyDate = val;
+      setDateTrigger("hourly-date", val);
+      renderHourlyChart();
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (dp.el && !dp.el.contains(e.target) && !dp.trigger?.contains(e.target)) closeDatePicker();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeDatePicker();
   });
 
   $("detail-tbody").addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-date]");
     if (!tr) return;
     state.hourlyDate = tr.dataset.date;
-    $("hourly-date").value = state.hourlyDate;
+    setDateTrigger("hourly-date", state.hourlyDate);
     renderHourlyChart();
     $("chart-hourly").scrollIntoView({ behavior: "smooth", block: "nearest" });
   });

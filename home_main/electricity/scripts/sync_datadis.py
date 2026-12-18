@@ -59,6 +59,16 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def fix_mojibake(text: str) -> str:
+    """Repara textos UTF-8 decodificados por error como Latin-1 (p. ej. 'ELÃ\\x89CTRICAS' -> 'ELÉCTRICAS')."""
+    if not text or ("Ã" not in text and "Â" not in text):
+        return text
+    try:
+        return text.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return text
+
+
 def mask_cups(cups: str) -> str:
     cleaned = re.sub(r"\s+", "", cups or "").upper()
     if len(cleaned) <= 8:
@@ -282,14 +292,17 @@ class DatadisClient:
                 raise RateLimitError(f"HTTP 429 en {ep} (límite de Datadis; se reintentará en la próxima ejecución).")
             if resp.status_code in (404, 405) and idx + 1 < len(endpoints):
                 continue
-            if resp.status_code == 204 or not resp.text.strip():
+            if resp.status_code == 204 or not resp.content.strip():
                 return []
             if not resp.ok:
                 raise RuntimeError(f"Error HTTP {resp.status_code} en {ep}.")
             try:
-                return resp.json()
-            except ValueError as exc:
-                raise RuntimeError(f"Respuesta no JSON en {ep}.") from exc
+                return json.loads(resp.content.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                try:
+                    return resp.json()
+                except ValueError as exc:
+                    raise RuntimeError(f"Respuesta no JSON en {ep}.") from exc
 
         raise RuntimeError(f"Ningún endpoint respondió correctamente (último HTTP {last_status}).")
 
@@ -574,7 +587,7 @@ def main() -> int:
 
     cups = normalize_cups(str(supply_raw.get("cups", "")))
     distributor_code = str(supply_raw.get("distributorCode") or os.getenv("DATADIS_DISTRIBUTOR_CODE", "")).strip()
-    distributor_name = str(supply_raw.get("distributor") or "Distribuidora").strip()
+    distributor_name = fix_mojibake(str(supply_raw.get("distributor") or "Distribuidora").strip())
     point_type = int(supply_raw.get("pointType") or 5)
 
     # Detalle de contrato (opcional, solo para metadatos no personales como potencia contratada)
@@ -588,7 +601,7 @@ def main() -> int:
                 if isinstance(powers, list) and powers:
                     contracted_powers = [round(float(p), 3) for p in powers if p is not None]
                 if contract.get("accessFare"):
-                    access_tariff = str(contract["accessFare"]).strip()
+                    access_tariff = fix_mojibake(str(contract["accessFare"]).strip())
         except Exception as exc:
             print(f"AVISO: No se pudo obtener el detalle de contrato ({exc}).", file=sys.stderr)
 

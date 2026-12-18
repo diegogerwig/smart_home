@@ -8,81 +8,413 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #0b0f17;
       --surface: #121826;
+      --surface-2: #182133;
       --border: rgba(255, 255, 255, 0.08);
-      --border-hover: rgba(249, 115, 22, 0.5);
+      --border-strong: rgba(255, 255, 255, 0.16);
       --text: #f1f5f9;
       --muted: #94a3b8;
+      --heat: #f97316;
+      --elec: #38bdf8;
+      --ok: #34d399;
+      --radius: 14px;
+      --radius-sm: 10px;
     }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       min-height: 100vh;
-      background: radial-gradient(circle at 20% 0%, rgba(249, 115, 22, 0.1), transparent 40%), var(--bg);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(249, 115, 22, 0.11), transparent 38%),
+        radial-gradient(circle at 85% 0%, rgba(56, 189, 248, 0.1), transparent 38%),
+        var(--bg);
       color: var(--text);
       font-family: "Inter", system-ui, -apple-system, sans-serif;
       display: grid;
       place-items: center;
       padding: 2rem 1.25rem;
+      -webkit-font-smoothing: antialiased;
     }
+
     main {
       width: 100%;
-      max-width: 720px;
+      max-width: 900px;
       display: flex;
       flex-direction: column;
       gap: 1.5rem;
     }
-    h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
-    p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.92rem; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 1rem;
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 0.75rem;
     }
-    .card {
-      text-decoration: none;
-      color: inherit;
+
+    h1 {
+      margin: 0;
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      margin: 0.3rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .summary-pill {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 1.25rem;
+      padding: 0.38rem 0.7rem;
+      border-radius: 999px;
+    }
+
+    .summary-pill strong {
+      color: var(--text);
+    }
+
+    .matrix-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+    }
+
+    .matrix {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .matrix th,
+    .matrix td {
+      padding: 0.95rem 1rem;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      vertical-align: middle;
+      text-align: left;
+    }
+
+    .matrix th:last-child,
+    .matrix td:last-child {
+      border-right: none;
+    }
+
+    .matrix tbody tr:last-child th,
+    .matrix tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .matrix thead th {
+      background: rgba(255, 255, 255, 0.02);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding-top: 0.85rem;
+      padding-bottom: 0.85rem;
+    }
+
+    .col-home { width: 28%; }
+    .col-app { width: 36%; }
+
+    .col-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-heat { background: var(--heat); }
+    .dot-elec { background: var(--elec); }
+
+    .home-cell {
+      background: rgba(255, 255, 255, 0.012);
+    }
+
+    .home-code {
+      display: block;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text);
+    }
+
+    .home-label {
+      display: block;
+      margin-top: 0.15rem;
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .cell-card {
       display: flex;
       flex-direction: column;
-      gap: 0.4rem;
-      transition: border-color 0.15s, transform 0.15s;
+      gap: 0.45rem;
+      padding: 0.9rem 1rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, transform 0.15s, background 0.15s;
     }
-    .card:hover {
-      border-color: var(--border-hover);
+
+    .cell-card.active:hover {
       transform: translateY(-2px);
+      background: #1c263b;
     }
-    .tag {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #fdba74;
+
+    .cell-card.active.heat:hover {
+      border-color: rgba(249, 115, 22, 0.6);
+    }
+
+    .cell-card.active.elec:hover {
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .cell-card.pending {
+      background: rgba(24, 33, 51, 0.45);
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.07);
+      opacity: 0.68;
+      cursor: default;
+    }
+
+    .cell-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .cell-provider {
+      font-size: 0.88rem;
       font-weight: 600;
+      color: var(--text);
     }
-    .title { font-size: 1.05rem; font-weight: 600; }
-    .desc { font-size: 0.85rem; color: var(--muted); }
+
+    .cell-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .status {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-live {
+      background: rgba(52, 211, 153, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    .status-soon {
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .mobile-app-label {
+      display: none;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      align-items: center;
+      gap: 0.4rem;
+      margin-bottom: 0.25rem;
+    }
+
+    footer {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 680px) {
+      .matrix,
+      .matrix tbody,
+      .matrix tr,
+      .matrix th,
+      .matrix td {
+        display: block;
+        width: 100%;
+      }
+
+      .matrix thead {
+        display: none;
+      }
+
+      .matrix th,
+      .matrix td {
+        border-right: none;
+        border-bottom: none;
+        padding: 0.6rem 1rem;
+      }
+
+      .matrix tbody tr {
+        border-bottom: 1px solid var(--border-strong);
+        padding: 0.45rem 0 0.75rem;
+      }
+
+      .matrix tbody tr:last-child {
+        border-bottom: none;
+      }
+
+      .home-cell {
+        padding-bottom: 0.35rem;
+      }
+
+      .mobile-app-label {
+        display: inline-flex;
+      }
+    }
   </style>
 </head>
 <body>
   <main>
     <header>
-      <h1>Smart Home</h1>
-      <p>Panel privado. Cada módulo requiere autenticación para descifrar sus datos en local.</p>
+      <div>
+        <h1>Smart Home</h1>
+        <p>Panel privado por vivienda y servicio. Cada módulo se descifra en local (AES-256-GCM).</p>
+      </div>
+      <span class="summary-pill"><strong>3</strong> viviendas · <strong>2 / 6</strong> activas</span>
     </header>
-    <section class="grid">
-      <a class="card" href="./home_main/heating/">
-        <span class="tag">home_main</span>
-        <span class="title">Heating · tado°</span>
-        <span class="desc">Horas de calefacción, circuitos y cronograma diario.</span>
-      </a>
+
+    <section class="matrix-panel" aria-label="Matriz de viviendas y aplicaciones">
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th class="col-home" scope="col">Vivienda</th>
+            <th class="col-app" scope="col">
+              <span class="col-head"><span class="dot dot-heat"></span>Calefacción</span>
+            </th>
+            <th class="col-app" scope="col">
+              <span class="col-head"><span class="dot dot-elec"></span>Electricidad</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- SOP (Principal) -->
+          <tr>
+            <th class="home-cell" scope="row">
+              <span class="home-code">SOP</span>
+              <span class="home-label">Casa principal</span>
+            </th>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
+              <a class="cell-card active heat" href="./home_main/heating/">
+                <div class="cell-top">
+                  <span class="cell-provider">tado°</span>
+                  <span class="status status-live">Activa →</span>
+                </div>
+                <span class="cell-desc">Demanda de calor, circuitos y cronograma 24 h.</span>
+              </a>
+            </td>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
+              <a class="cell-card active elec" href="./home_main/electricity/">
+                <div class="cell-top">
+                  <span class="cell-provider">Datadis</span>
+                  <span class="status status-live">Activa →</span>
+                </div>
+                <span class="cell-desc">Consumo horario, tramos 2.0TD, maxímetro y simulador.</span>
+              </a>
+            </td>
+          </tr>
+
+          <!-- JÁVEA (Playa) -->
+          <tr>
+            <th class="home-cell" scope="row">
+              <span class="home-code">JÁVEA</span>
+              <span class="home-label">Casa playa</span>
+            </th>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
+              <div class="cell-card pending" aria-disabled="true">
+                <div class="cell-top">
+                  <span class="cell-provider">Calefacción</span>
+                  <span class="status status-soon">Pendiente</span>
+                </div>
+                <span class="cell-desc">Módulo aún no configurado.</span>
+              </div>
+            </td>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
+              <div class="cell-card pending" aria-disabled="true">
+                <div class="cell-top">
+                  <span class="cell-provider">Datadis</span>
+                  <span class="status status-soon">Pendiente</span>
+                </div>
+                <span class="cell-desc">Módulo aún no configurado.</span>
+              </div>
+            </td>
+          </tr>
+
+          <!-- LLANES (Norte) -->
+          <tr>
+            <th class="home-cell" scope="row">
+              <span class="home-code">LLANES</span>
+              <span class="home-label">Casa norte</span>
+            </th>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
+              <div class="cell-card pending" aria-disabled="true">
+                <div class="cell-top">
+                  <span class="cell-provider">Calefacción</span>
+                  <span class="status status-soon">Pendiente</span>
+                </div>
+                <span class="cell-desc">Módulo aún no configurado.</span>
+              </div>
+            </td>
+            <td>
+              <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
+              <div class="cell-card pending" aria-disabled="true">
+                <div class="cell-top">
+                  <span class="cell-provider">Datadis</span>
+                  <span class="status status-soon">Pendiente</span>
+                </div>
+                <span class="cell-desc">Módulo aún no configurado.</span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </section>
+
+    <footer>
+      Cada módulo protege sus propios datos cifrados. Ninguna credencial ni dato personal se almacena en claro.
+    </footer>
   </main>
 </body>
 </html>

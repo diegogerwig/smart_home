@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Home · Calefacción tado°</title>
+  <title>SOP · Calefacción tado°</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,7 +19,7 @@
         <div class="brand-mark">
           <span class="flame-dot"></span>
           <div>
-            <h1>Smart Home</h1>
+            <h1>SOP</h1>
             <p class="subtitle">Panel privado de calefacción tado°</p>
           </div>
         </div>
@@ -39,7 +39,9 @@
           <p id="login-error" class="error-text hidden"></p>
           <button type="submit" id="login-submit" class="btn btn-primary">Desbloquear</button>
         </form>
-        <p class="muted small center">Descifrado local AES-256-GCM en tu navegador.</p>
+        <p class="muted small center">
+          Descifrado local AES-256-GCM en tu navegador · <a class="link" href="../../">Índice</a> · <a class="link" href="../electricity/">Electricidad</a>
+        </p>
       </div>
     </section>
 
@@ -53,7 +55,11 @@
         <p class="muted">
           No se encontró <code>data/tado.enc.json</code>. Ejecuta el workflow <strong>Sync tado° (encrypted)</strong> en GitHub Actions para generar el primer archivo cifrado.
         </p>
-        <button id="btn-retry-nodata" class="btn btn-primary">Reintentar</button>
+        <div class="row-gap">
+          <button id="btn-retry-nodata" class="btn btn-primary">Reintentar</button>
+          <a class="btn btn-ghost link-btn" href="../electricity/">Electricidad</a>
+          <a class="btn btn-ghost link-btn" href="../../">← Inicio</a>
+        </div>
       </div>
     </section>
 
@@ -63,7 +69,7 @@
         <div class="brand-mark">
           <span class="flame-dot"></span>
           <div>
-            <h1 id="home-title">Smart Home · tado°</h1>
+            <h1 id="home-title">SOP · tado°</h1>
             <div class="meta-line">
               <span id="badge-gen" class="badge hidden"></span>
               <span id="sync-status" class="muted small">Cargando estado…</span>
@@ -71,6 +77,11 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <nav class="app-switch" aria-label="Cambiar de módulo">
+            <span class="app-switch-item active" aria-current="page"><span class="switch-dot dot-heat"></span>Calefacción</span>
+            <a class="app-switch-item" href="../electricity/"><span class="switch-dot dot-elec"></span>Electricidad</a>
+          </nav>
+          <a class="btn btn-ghost link-btn" href="../../" title="Volver al índice">← Inicio</a>
           <button id="btn-refresh" class="btn btn-ghost" title="Recargar datos">↻ Actualizar</button>
           <button id="btn-logout" class="btn btn-ghost">Salir</button>
         </div>

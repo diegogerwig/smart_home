@@ -1,38 +1,39 @@
-/* Smart Home — Shared Refined Dark Theme (Zinc / Linear-inspired) */
+/* Smart Home — Soft Nordic Slate / Sage / Blue Theme (sin negros) */
 :root {
-  --bg: #09090b;
-  --surface: #111113;
-  --surface-2: #18181b;
-  --surface-3: #232329;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --text: #fafafa;
-  --text-2: #d4d4d8;
-  --muted: #a1a1aa;
-  --subtle: #71717a;
+  --bg: #1f2933;
+  --surface: #273440;
+  --surface-2: #30404e;
+  --surface-3: #3a4d5e;
+  --border: rgba(194, 219, 228, 0.14);
+  --border-strong: rgba(194, 219, 228, 0.24);
+  --text: #ebf2f5;
+  --text-2: #c9d9e0;
+  --muted: #9eb4bf;
+  --subtle: #7f98a6;
 
-  /* Restrained semantic & module accents */
-  --heat: #fb923c;
-  --elec: #60a5fa;
-  --garage: #2dd4bf;
-  --gas: #fbbf24;
-  --accent: #fafafa;
-  --accent-soft: rgba(255, 255, 255, 0.08);
+  /* Soft organic slate/sage/blue accents */
+  --heat: #e59a6f;
+  --elec: #72acd9;
+  --garage: #66bcae;
+  --gas: #e0bb6e;
+  --accent: #5faea5;
+  --accent-hover: #6ebdb4;
+  --accent-soft: rgba(95, 174, 165, 0.18);
 
-  --p1: #f87171;
-  --p2: #fbbf24;
-  --p3: #34d399;
-  --low: #fbbf24;
-  --med: #fb923c;
-  --high: #f87171;
-  --cool: #60a5fa;
-  --ok: #34d399;
-  --danger: #f87171;
+  --p1: #df8686;
+  --p2: #e0bb6e;
+  --p3: #6fc4a0;
+  --low: #e0bb6e;
+  --med: #e59a6f;
+  --high: #df8686;
+  --cool: #72acd9;
+  --ok: #6fc4a0;
+  --danger: #df8686;
 
-  --radius: 12px;
-  --radius-sm: 8px;
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-pop: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --radius: 15px;
+  --radius-sm: 10px;
+  --shadow-card: 0 6px 22px rgba(18, 28, 36, 0.22), inset 0 1px 0 rgba(235, 244, 248, 0.05);
+  --shadow-pop: 0 18px 42px rgba(18, 28, 36, 0.42), 0 0 0 1px rgba(194, 219, 228, 0.18);
 }
 
 *, *::before, *::after {
@@ -44,7 +45,8 @@ html, body {
   padding: 0;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(255, 255, 255, 0.04), transparent 65%),
+    radial-gradient(ellipse 75% 55% at 15% 0%, rgba(95, 174, 165, 0.16), transparent 60%),
+    radial-gradient(ellipse 75% 55% at 85% 0%, rgba(114, 172, 217, 0.16), transparent 60%),
     var(--bg);
   color: var(--text);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -137,7 +139,7 @@ code {
   display: flex;
   flex-direction: column;
   gap: 1.35rem;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 16px 40px rgba(18, 28, 36, 0.34), inset 0 1px 0 rgba(235, 244, 248, 0.06);
 }
 
 .brand-mark {
@@ -224,7 +226,7 @@ code {
 }
 
 .check-field input[type="checkbox"] {
-  accent-color: #fafafa;
+  accent-color: var(--accent);
   width: 15px;
   height: 15px;
 }
@@ -235,7 +237,7 @@ input[type="password"],
 input[type="number"],
 input[type="url"],
 input[type="date"] {
-  background: var(--bg);
+  background: var(--surface-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
@@ -248,8 +250,8 @@ input[type="date"] {
 }
 
 input:focus {
-  border-color: rgba(255, 255, 255, 0.4);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* Buttons */
@@ -270,13 +272,13 @@ input:focus {
 }
 
 .btn-primary {
-  background: #fafafa;
-  color: #09090b;
+  background: var(--accent);
+  color: #102427;
   font-weight: 600;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #e4e4e7;
+  background: var(--accent-hover);
 }
 
 .btn-ghost {
@@ -445,7 +447,7 @@ input:focus {
 
 .segmented {
   display: inline-flex;
-  background: var(--bg);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 3px;
@@ -488,7 +490,7 @@ input:focus {
   align-items: center;
   justify-content: space-between;
   gap: 0.55rem;
-  background: var(--bg);
+  background: var(--surface-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text-2);
@@ -519,7 +521,7 @@ input:focus {
   position: fixed;
   z-index: 100;
   width: 268px;
-  background: #141417;
+  background: #2b3a47;
   border-radius: var(--radius);
   padding: 0.85rem;
   box-shadow: var(--shadow-pop);
@@ -595,8 +597,8 @@ input:focus {
 .dp-day.today { border-color: rgba(255, 255, 255, 0.32); }
 
 .dp-day.selected {
-  background: #fafafa;
-  color: #09090b;
+  background: var(--accent);
+  color: #102427;
   font-weight: 600;
 }
 
@@ -612,7 +614,7 @@ input:focus {
   background: var(--ok);
 }
 
-.dp-day.selected.has-data::after { background: #09090b; }
+.dp-day.selected.has-data::after { background: #102427; }
 
 .dp-foot {
   display: flex;
@@ -793,62 +795,14 @@ tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
   position: fixed;
   bottom: 1.25rem;
   right: 1.25rem;
-  background: #18181b;
+  background: #2f404f;
   border: 1px solid var(--border-strong);
   color: var(--text);
   padding: 0.65rem 1rem;
   border-radius: var(--radius-sm);
   font-size: 0.83rem;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 28px rgba(18, 28, 36, 0.38);
   z-index: 50;
-}
-
-/* Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
-  display: grid;
-  place-items: center;
-  padding: 1.25rem;
-}
-
-.modal-card {
-  width: 100%;
-  max-width: 440px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 14px;
-  padding: 1.4rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.95rem;
-  box-shadow: var(--shadow-pop);
-}
-
-.modal-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.modal-close {
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  font-size: 1.35rem;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0.15rem 0.35rem;
-  border-radius: 6px;
-}
-
-.modal-close:hover {
-  background: var(--surface-2);
-  color: var(--text);
 }
 
 @media (max-width: 680px) {

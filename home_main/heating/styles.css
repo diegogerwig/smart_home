@@ -71,7 +71,7 @@
 .timeline-track {
   position: relative;
   height: 26px;
-  background: var(--bg);
+  background: var(--surface-2);
   border-radius: 6px;
   border: 1px solid var(--border);
   overflow: hidden;

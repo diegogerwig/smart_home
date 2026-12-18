@@ -5,10 +5,10 @@ const TARIFF_STORAGE_KEY = "smart_home_main_garage_tariff_v1";
 const DATA_URL = "./data/electricity.enc.json";
 
 const COLORS = {
-  P1: "#f87171",
-  P2: "#fbbf24",
-  P3: "#34d399",
-  total: "#60a5fa",
+  P1: "#df8686",
+  P2: "#e0bb6e",
+  P3: "#6fc4a0",
+  total: "#72acd9",
 };
 
 // Valores genéricos de ejemplo (sin impuestos). Ajusta tu tarifa en el panel; se guarda solo en localStorage.
@@ -586,7 +586,7 @@ function renderMainChart(days) {
         }
       },
       plugins: {
-        legend: { labels: { color: "#d4d4d8", boxWidth: 11 } },
+        legend: { labels: { color: "#c9d9e0", boxWidth: 11 } },
         tooltip: {
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${fmtNum(ctx.parsed.y, 2)} ${isEur ? "€" : "kWh"}`,
@@ -594,12 +594,12 @@ function renderMainChart(days) {
         },
       },
       scales: {
-        x: { stacked: state.stackBy === "period", ticks: { color: "#a1a1aa", maxRotation: 0 }, grid: { display: false } },
+        x: { stacked: state.stackBy === "period", ticks: { color: "#9eb4bf", maxRotation: 0 }, grid: { display: false } },
         y: {
           stacked: state.stackBy === "period",
           beginAtZero: true,
-          ticks: { color: "#a1a1aa", callback: (v) => (isEur ? `${v} €` : `${v}`) },
-          grid: { color: "rgba(255,255,255,0.05)" },
+          ticks: { color: "#9eb4bf", callback: (v) => (isEur ? `${v} €` : `${v}`) },
+          grid: { color: "rgba(194,219,228,0.08)" },
         },
       },
     },
@@ -627,7 +627,7 @@ function renderDonut(days) {
       datasets: [{
         data: [p1, p2, p3].map((v) => Number(v.toFixed(2))),
         backgroundColor: [COLORS.P1, COLORS.P2, COLORS.P3],
-        borderColor: "#111113",
+        borderColor: "#273440",
         borderWidth: 2,
       }],
     },
@@ -636,7 +636,7 @@ function renderDonut(days) {
       maintainAspectRatio: false,
       cutout: "62%",
       plugins: {
-        legend: { position: "bottom", labels: { color: "#d4d4d8", padding: 14, boxWidth: 11 } },
+        legend: { position: "bottom", labels: { color: "#c9d9e0", padding: 14, boxWidth: 11 } },
         tooltip: {
           callbacks: {
             label: (ctx) => `${fmtNum(ctx.parsed, 2)} kWh (${fmtNum((ctx.parsed / sum) * 100, 1)} %)`,
@@ -694,10 +694,10 @@ function renderMaxPower() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#d4d4d8", boxWidth: 10, font: { size: 11 } } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#c9d9e0", boxWidth: 10, font: { size: 11 } } } },
       scales: {
-        x: { ticks: { color: "#a1a1aa" }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#a1a1aa", callback: (v) => `${v} kW` }, grid: { color: "rgba(255,255,255,0.05)" } },
+        x: { ticks: { color: "#9eb4bf" }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#9eb4bf", callback: (v) => `${v} kW` }, grid: { color: "rgba(194,219,228,0.08)" } },
       },
     },
   });
@@ -754,8 +754,8 @@ function renderHourlyChart() {
         },
       },
       scales: {
-        x: { ticks: { color: "#a1a1aa" }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#a1a1aa" }, grid: { color: "rgba(255,255,255,0.05)" } },
+        x: { ticks: { color: "#9eb4bf" }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#9eb4bf" }, grid: { color: "rgba(194,219,228,0.08)" } },
       },
     },
   });

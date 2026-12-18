@@ -152,9 +152,9 @@ function renderMainChart(bills) {
   if (m === "eur") {
     stacked = true;
     datasets = [
-      { label: "Fijo + alquiler", data: bills.map((b) => Number(((b.fixed_eur || 0) + (b.services_eur || 0)).toFixed(2))), backgroundColor: "#52525b", stack: "s" },
-      { label: "Energía", data: bills.map((b) => Number((b.variable_eur || 0).toFixed(2))), backgroundColor: "#f59e0b", stack: "s" },
-      { label: "Impuestos", data: bills.map((b) => Number(((b.gas_tax_eur || 0) + (b.iva_eur || 0)).toFixed(2))), backgroundColor: "#f87171", stack: "s", borderRadius: { topLeft: 4, topRight: 4 } },
+      { label: "Fijo + alquiler", data: bills.map((b) => Number(((b.fixed_eur || 0) + (b.services_eur || 0)).toFixed(2))), backgroundColor: "#6b8290", stack: "s" },
+      { label: "Energía", data: bills.map((b) => Number((b.variable_eur || 0).toFixed(2))), backgroundColor: "#e0bb6e", stack: "s" },
+      { label: "Impuestos", data: bills.map((b) => Number(((b.gas_tax_eur || 0) + (b.iva_eur || 0)).toFixed(2))), backgroundColor: "#df8686", stack: "s", borderRadius: { topLeft: 4, topRight: 4 } },
     ];
   } else {
     datasets = [{
@@ -164,7 +164,7 @@ function renderMainChart(bills) {
         if (m === "kwh_day") return Number(((b.kwh || 0) / (b.days || 1)).toFixed(2));
         return Number((b.kwh || 0).toFixed(1));
       }),
-      backgroundColor: "#f59e0b",
+      backgroundColor: "#e0bb6e",
       borderRadius: 4,
     }];
   }
@@ -177,10 +177,10 @@ function renderMainChart(bills) {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: stacked, labels: { color: "#d4d4d8", boxWidth: 11 } } },
+      plugins: { legend: { display: stacked, labels: { color: "#c9d9e0", boxWidth: 11 } } },
       scales: {
-        x: { stacked, ticks: { color: "#a1a1aa", maxRotation: 45 }, grid: { display: false } },
-        y: { stacked, beginAtZero: true, ticks: { color: "#a1a1aa" }, grid: { color: "rgba(255,255,255,0.05)" } },
+        x: { stacked, ticks: { color: "#9eb4bf", maxRotation: 45 }, grid: { display: false } },
+        y: { stacked, beginAtZero: true, ticks: { color: "#9eb4bf" }, grid: { color: "rgba(194,219,228,0.08)" } },
       },
     },
   });
@@ -197,7 +197,7 @@ function renderPriceChart(bills) {
         {
           label: "Total incl. (€/kWh)",
           data: valid.map((b) => Number((b.total_eur / b.kwh).toFixed(4))),
-          borderColor: "#f59e0b",
+          borderColor: "#e0bb6e",
           backgroundColor: "rgba(245,158,11,0.12)",
           tension: 0.25,
           pointRadius: 2.5,
@@ -205,7 +205,7 @@ function renderPriceChart(bills) {
         {
           label: "Solo energía sin IVA (€/kWh)",
           data: valid.map((b) => Number(((b.variable_eur || 0) / b.kwh).toFixed(4))),
-          borderColor: "#60a5fa",
+          borderColor: "#72acd9",
           tension: 0.25,
           pointRadius: 2,
           borderDash: [4, 4],
@@ -215,10 +215,10 @@ function renderPriceChart(bills) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#d4d4d8", boxWidth: 11 } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#c9d9e0", boxWidth: 11 } } },
       scales: {
-        x: { ticks: { color: "#a1a1aa", maxTicksLimit: 8 }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#a1a1aa" }, grid: { color: "rgba(255,255,255,0.05)" } },
+        x: { ticks: { color: "#9eb4bf", maxTicksLimit: 8 }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#9eb4bf" }, grid: { color: "rgba(194,219,228,0.08)" } },
       },
     },
   });
@@ -242,17 +242,17 @@ function renderAnnualChart() {
       labels: years,
       datasets: [
         { label: "kWh", data: years.map((y) => Math.round(byYear.get(y).kwh)), backgroundColor: "rgba(245,158,11,0.75)", borderRadius: 4, yAxisID: "y" },
-        { label: "Coste (€)", data: years.map((y) => Number(byYear.get(y).eur.toFixed(0))), type: "line", borderColor: "#34d399", backgroundColor: "#34d399", tension: 0.2, yAxisID: "y1" },
+        { label: "Coste (€)", data: years.map((y) => Number(byYear.get(y).eur.toFixed(0))), type: "line", borderColor: "#6fc4a0", backgroundColor: "#6fc4a0", tension: 0.2, yAxisID: "y1" },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#d4d4d8", boxWidth: 11 } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#c9d9e0", boxWidth: 11 } } },
       scales: {
-        x: { ticks: { color: "#a1a1aa" }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#a1a1aa" }, grid: { color: "rgba(255,255,255,0.05)" } },
-        y1: { position: "right", beginAtZero: true, ticks: { color: "#34d399", callback: (v) => `${v} €` }, grid: { drawOnChartArea: false } },
+        x: { ticks: { color: "#9eb4bf" }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#9eb4bf" }, grid: { color: "rgba(194,219,228,0.08)" } },
+        y1: { position: "right", beginAtZero: true, ticks: { color: "#6fc4a0", callback: (v) => `${v} €` }, grid: { drawOnChartArea: false } },
       },
     },
   });

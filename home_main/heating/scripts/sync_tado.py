@@ -351,7 +351,8 @@ def main() -> int:
 
     dash_user = os.getenv("DASHBOARD_USER", "").strip().lower()
     dash_pass = os.getenv("DASHBOARD_PASSWORD", "").rstrip("\r\n")
-    prev_pass = os.getenv("PREV_DASHBOARD_PASSWORD", "").rstrip("\r\n")
+    prev_user = os.getenv("PREV_DASHBOARD_USER", "").strip().lower() or dash_user
+    prev_pass = os.getenv("PREV_DASHBOARD_PASSWORD", "").rstrip("\r\n") or dash_pass
     token_key_hex = os.getenv("TOKEN_ENCRYPTION_KEY", "").strip()
 
     if not dash_user:
@@ -397,14 +398,15 @@ def main() -> int:
         try:
             dataset, reuse_salt = decrypt_with_password(envelope, dash_user, dash_pass)
         except InvalidTag:
-            if prev_pass:
-                dataset, _ = decrypt_with_password(envelope, dash_user, prev_pass)
-                reuse_salt = None  # Nueva contraseña -> nuevo salt
-                print("Histórico descifrado con PREV_DASHBOARD_PASSWORD; se re-cifrará con la nueva contraseña.")
+            if (prev_user, prev_pass) != (dash_user, dash_pass):
+                dataset, _ = decrypt_with_password(envelope, prev_user, prev_pass)
+                reuse_salt = None  # Nuevas credenciales -> nuevo salt
+                print("Histórico descifrado con credenciales previas; se re-cifrará con las actuales.")
             else:
                 print(
-                    "ERROR: No se pudo descifrar data/tado.enc.json con DASHBOARD_PASSWORD. "
-                    "Si cambiaste la contraseña, define temporalmente PREV_DASHBOARD_PASSWORD.",
+                    "ERROR: No se pudo descifrar data/tado.enc.json con DASHBOARD_USER / HOME_MAIN_DASHBOARD_PASSWORD. "
+                    "Comprueba que ambos secrets coinciden con los que cifraron el archivo (o define temporalmente "
+                    "PREV_DASHBOARD_USER / HOME_MAIN_PREV_DASHBOARD_PASSWORD para migrar el histórico).",
                     file=sys.stderr,
                 )
                 return 1

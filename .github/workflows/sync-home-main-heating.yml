@@ -3,9 +3,10 @@ name: Sync home_main / heating (tado°)
 on:
   schedule:
     # tado° sin AI Assist solo permite consultar dayReport del día en curso (ayer devuelve 403).
-    # Ejecutamos varias veces al día y justo antes de medianoche en España (23:55 CET y 23:55 CEST).
-    - cron: "55 21,22 * * *"
-    - cron: "30 7,13,19 * * *"
+    # Usamos minutos fuera de hora punta para evitar retrasos de GitHub Actions cerca de medianoche UTC.
+    - cron: "47 21,22 * * *"
+    - cron: "17 22 * * *"
+    - cron: "23 7,13,18 * * *"
   workflow_dispatch:
     inputs:
       days_back:
@@ -38,6 +39,7 @@ jobs:
     env:
       TZ: Europe/Madrid
       DASHBOARD_USER: ${{ secrets.DASHBOARD_USER }}
+      PREV_DASHBOARD_USER: ${{ secrets.PREV_DASHBOARD_USER }}
       DASHBOARD_PASSWORD: ${{ secrets.HOME_MAIN_DASHBOARD_PASSWORD }}
       PREV_DASHBOARD_PASSWORD: ${{ secrets.HOME_MAIN_PREV_DASHBOARD_PASSWORD }}
       TOKEN_ENCRYPTION_KEY: ${{ secrets.HOME_MAIN_TOKEN_ENCRYPTION_KEY }}

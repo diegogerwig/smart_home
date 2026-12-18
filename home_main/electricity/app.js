@@ -11,27 +11,27 @@ const COLORS = {
   total: "#38bdf8",
 };
 
-// Tarifas públicas base (sin impuestos), editables desde el panel y guardadas solo en localStorage.
+// Valores genéricos de ejemplo (sin impuestos). Ajusta tu tarifa en el panel; se guarda solo en localStorage.
 const DEFAULT_TARIFF = {
-  p1: 0.178263,
-  p2: 0.178263,
-  p3: 0.178263,
-  kwP1: 3.0,
-  kwP2: 3.5,
-  pkP1: 0.112432,
-  pkP2: 0.0467,
-  bono: 0.024688,
-  rent: 0.02663,
-  extra: 7.22,
+  p1: 0.15,
+  p2: 0.15,
+  p3: 0.15,
+  kwP1: 3.45,
+  kwP2: 3.45,
+  pkP1: 0.08,
+  pkP2: 0.02,
+  bono: 0.025,
+  rent: 0.027,
+  extra: 0,
   iee: 5.11269632,
   iva: 21,
-  billingDay: 24,
-  // Escenario alternativo de ejemplo para el simulador (3 tramos + potencia ajustada + sin extras)
-  simP1: 0.21,
+  billingDay: 1,
+  // Escenario alternativo de ejemplo para el simulador
+  simP1: 0.2,
   simP2: 0.14,
-  simP3: 0.095,
-  simKwP1: 2.5,
-  simKwP2: 2.5,
+  simP3: 0.09,
+  simKwP1: 3.0,
+  simKwP2: 3.0,
   simExtra: 0,
 };
 

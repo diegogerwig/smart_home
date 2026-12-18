@@ -57,7 +57,7 @@ Panel de seguimiento de demanda de calor y clima conectado a la API de tado° (c
 Panel de seguimiento de consumo eléctrico horario conectado a la API oficial de **Datadis** (plataforma unificada de las distribuidoras eléctricas en España).
 
 #### Funcionalidad
-- **Acceso protegido**: reutiliza el mismo usuario y contraseña de `home_main/heating`. El archivo `data/electricity.enc.json` se cifra con **AES-256-GCM** (PBKDF2-HMAC-SHA256, 600.000 iteraciones) y no almacena NIF, dirección ni CUPS completo (solo `ES0021…XX`).
+- **Acceso protegido**: reutiliza el mismo usuario y contraseña de `home_main/heating`. El archivo `data/electricity.enc.json` se cifra con **AES-256-GCM** (PBKDF2-HMAC-SHA256, 600.000 iteraciones) y no almacena NIF, dirección ni CUPS completo (solo prefijo/sufijo enmascarado).
 - **Clasificación 2.0TD**: separa cada lectura horaria en **P1 Punta**, **P2 Llano** y **P3 Valle** (incluyendo fines de semana, festivos nacionales fijos y Viernes Santo).
 - **Resumen y gráficas**:
   - KPIs de consumo total, media diaria, coste estimado (energía + fijos + impuestos), proyección a 30 días, último día y pico de potencia.

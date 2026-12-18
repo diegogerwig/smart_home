@@ -653,7 +653,7 @@ def main() -> int:
 
     sorted_days = sorted(days_map.values(), key=lambda d: d["date"])
     msg = (
-        f"Datadis ({distributor_name}, {mask_cups(cups)}): "
+        f"Sync completada: "
         f"{months_fetched} mes(es) consultados, {months_skipped} omitidos (completos), "
         f"{days_updated} día(s) actualizados, {len(sorted_days)} días en histórico, "
         f"req={client.requests_used}"

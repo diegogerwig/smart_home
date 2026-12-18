@@ -306,9 +306,8 @@
     <header>
       <div>
         <h1>Smart Home</h1>
-        <p>Panel privado por vivienda y servicio. Cada módulo se descifra en local (AES-256-GCM).</p>
+        <p>Panel privado. Cada módulo requiere autenticación y se descifra en local.</p>
       </div>
-      <span class="summary-pill"><strong>3</strong> viviendas · <strong>2 / 6</strong> activas</span>
     </header>
 
     <section class="matrix-panel" aria-label="Matriz de viviendas y aplicaciones">
@@ -325,20 +324,19 @@
           </tr>
         </thead>
         <tbody>
-          <!-- SOP (Principal) -->
+          <!-- Home 1 -->
           <tr>
             <th class="home-cell" scope="row">
-              <span class="home-code">SOP</span>
-              <span class="home-label">Casa principal</span>
+              <span class="home-code">Home 1</span>
             </th>
             <td>
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
               <a class="cell-card active heat" href="./home_main/heating/">
                 <div class="cell-top">
                   <span class="cell-provider">Calefacción</span>
-                  <span class="status status-live">Activa →</span>
+                  <span class="status status-live">Abrir →</span>
                 </div>
-                <span class="cell-desc">Demanda de calor, circuitos y cronograma 24 h.</span>
+                <span class="cell-desc">Seguimiento diario y cronograma.</span>
               </a>
             </td>
             <td>
@@ -346,18 +344,17 @@
               <a class="cell-card active elec" href="./home_main/electricity/">
                 <div class="cell-top">
                   <span class="cell-provider">Electricidad</span>
-                  <span class="status status-live">Activa →</span>
+                  <span class="status status-live">Abrir →</span>
                 </div>
-                <span class="cell-desc">Consumo horario, tramos 2.0TD, maxímetro y simulador.</span>
+                <span class="cell-desc">Consumo horario, histórico y costes.</span>
               </a>
             </td>
           </tr>
 
-          <!-- JÁVEA (Playa) -->
+          <!-- Home 2 -->
           <tr>
             <th class="home-cell" scope="row">
-              <span class="home-code">JÁVEA</span>
-              <span class="home-label">Casa playa</span>
+              <span class="home-code">Home 2</span>
             </th>
             <td>
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
@@ -366,7 +363,7 @@
                   <span class="cell-provider">Calefacción</span>
                   <span class="status status-soon">Pendiente</span>
                 </div>
-                <span class="cell-desc">Módulo aún no configurado.</span>
+                <span class="cell-desc">No disponible.</span>
               </div>
             </td>
             <td>
@@ -376,16 +373,15 @@
                   <span class="cell-provider">Electricidad</span>
                   <span class="status status-soon">Pendiente</span>
                 </div>
-                <span class="cell-desc">Módulo aún no configurado.</span>
+                <span class="cell-desc">No disponible.</span>
               </div>
             </td>
           </tr>
 
-          <!-- LLANES (Norte) -->
+          <!-- Home 3 -->
           <tr>
             <th class="home-cell" scope="row">
-              <span class="home-code">LLANES</span>
-              <span class="home-label">Casa norte</span>
+              <span class="home-code">Home 3</span>
             </th>
             <td>
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
@@ -394,7 +390,7 @@
                   <span class="cell-provider">Calefacción</span>
                   <span class="status status-soon">Pendiente</span>
                 </div>
-                <span class="cell-desc">Módulo aún no configurado.</span>
+                <span class="cell-desc">No disponible.</span>
               </div>
             </td>
             <td>
@@ -404,7 +400,7 @@
                   <span class="cell-provider">Electricidad</span>
                   <span class="status status-soon">Pendiente</span>
                 </div>
-                <span class="cell-desc">Módulo aún no configurado.</span>
+                <span class="cell-desc">No disponible.</span>
               </div>
             </td>
           </tr>

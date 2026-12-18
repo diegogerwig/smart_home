@@ -1,6 +1,6 @@
 import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
 
-const ZONE_COLORS = ["#f97316", "#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#fb7185"];
+const ZONE_COLORS = ["#34d399", "#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#818cf8", "#c084fc"];
 const STORAGE_KEY = "smart_home_main_heating_key_v1";
 const DATA_URL = "./data/tado.enc.json";
 
@@ -20,7 +20,7 @@ const state = {
   dateFrom: "",
   dateTo: "",
   timelineDate: "",
-  charts: { main: null, donut: null, temp: null },
+  charts: { main: null, donut: null, temp: null, dailyTemp: null },
 };
 
 function escapeHtml(str) {
@@ -130,10 +130,30 @@ function fmtTimeLocal(dateOrMs) {
   });
 }
 
-function fmtDateEs(iso) {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "—";
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
+function fmtDate(iso) {
+  return iso || "—";
+}
+
+function fmtDateTimeLocal(dateOrIso) {
+  const d = new Date(dateOrIso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const short = new Intl.DateTimeFormat("es-ES", { timeZoneName: "short" })
+    .formatToParts(d)
+    .find((p) => p.type === "timeZoneName")?.value;
+  return `${isoDate(d)} ${fmtTimeLocal(d)}${short ? ` ${short}` : ""}`;
+}
+
+function hexToRgba(hex, alpha) {
+  const h = hex.replace("#", "");
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+function fmtMinOfDay(mins) {
+  const total = Math.max(0, Math.round(mins));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 function getLocalTzLabel() {
@@ -276,7 +296,7 @@ function renderKpis(rows) {
     <div class="kpi-card">
       <span class="kpi-label">Día de mayor demanda</span>
       <span class="kpi-value">${peakDay ? fmtHours(peakS) : "—"}</span>
-      <span class="kpi-sub">${peakDay ? escapeHtml(fmtDateEs(peakDay)) : "Sin datos"}</span>
+      <span class="kpi-sub">${peakDay ? escapeHtml(fmtDate(peakDay)) : "Sin datos"}</span>
     </div>
     <div class="kpi-card">
       <span class="kpi-label">Temperatura media</span>
@@ -455,8 +475,9 @@ function renderTempChart(rows) {
               .map((r) => Number(r.avg_outside_temp));
             return vals.length ? Number((vals.reduce((a, c) => a + c, 0) / vals.length).toFixed(1)) : null;
           }),
-          borderColor: "#38bdf8",
-          backgroundColor: "#38bdf8",
+          borderColor: "#cbd5e1",
+          backgroundColor: "#cbd5e1",
+          borderDash: [5, 4],
           tension: 0.3,
           pointRadius: 2.5,
           yAxisID: "y1",
@@ -470,7 +491,7 @@ function renderTempChart(rows) {
       scales: {
         x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
         y: { position: "left", ticks: { color: "#94a3b8", callback: (v) => `${v}h` }, grid: { color: "rgba(255,255,255,0.06)" } },
-        y1: { position: "right", ticks: { color: "#38bdf8", callback: (v) => `${v}°` }, grid: { drawOnChartArea: false } },
+        y1: { position: "right", ticks: { color: "#cbd5e1", callback: (v) => `${v}°` }, grid: { drawOnChartArea: false } },
       },
     },
   });
@@ -537,6 +558,136 @@ function renderTimeline() {
       <div class="timeline-ruler" aria-hidden="true"></div>
       <div class="timeline-axis">${labels.join("")}</div>
     </div>`;
+
+  renderDailyTempChart(target, dayStartMs, nextDayStartMs, activeZones);
+}
+
+function renderDailyTempChart(target, dayStartMs, nextDayStartMs, activeZones) {
+  const emptyEl = $("daily-temp-empty");
+  const wrapEl = $("daily-temp-wrap");
+  const dayMins = Math.round((nextDayStartMs - dayStartMs) / 60000) || 1440;
+  const records = activeZones.map((z) => ({
+    zone: z,
+    rec: state.reports.find((r) => r.zone_id === z.zone_id && r.report_date === target),
+  }));
+
+  const datasets = [];
+  for (const { zone, rec } of records) {
+    const pts = Array.isArray(rec?.inside_temp_series) ? rec.inside_temp_series : [];
+    if (!pts.length) continue;
+    const color = getZoneColor(zone.zone_id);
+    datasets.push({
+      label: `Interior · ${zone.name}`,
+      data: pts.map(([m, c]) => ({ x: m, y: c })),
+      borderColor: color,
+      backgroundColor: color,
+      borderWidth: 2,
+      tension: 0.25,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+    });
+  }
+
+  const outRec = records.find(({ rec }) => Array.isArray(rec?.outside_temp_series) && rec.outside_temp_series.length);
+  if (outRec) {
+    datasets.push({
+      label: "Exterior",
+      data: outRec.rec.outside_temp_series.map(([m, c]) => ({ x: m, y: c })),
+      borderColor: "#cbd5e1",
+      backgroundColor: "#cbd5e1",
+      borderWidth: 1.8,
+      borderDash: [5, 4],
+      tension: 0.25,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+    });
+  }
+
+  if (!datasets.length) {
+    state.charts.dailyTemp?.destroy();
+    state.charts.dailyTemp = null;
+    emptyEl.classList.remove("hidden");
+    wrapEl.classList.add("hidden");
+    return;
+  }
+
+  emptyEl.classList.add("hidden");
+  wrapEl.classList.remove("hidden");
+
+  const useZoneBandColor = activeZones.length > 1;
+  const bands = [];
+  for (const { zone, rec } of records) {
+    const intervals = Array.isArray(rec?.intervals) ? rec.intervals : [];
+    const zColor = getZoneColor(zone.zone_id);
+    for (const it of intervals) {
+      const s = Math.max(dayStartMs, new Date(it.from).getTime());
+      const e = Math.min(nextDayStartMs, new Date(it.to).getTime());
+      if (e <= s) continue;
+      const lvl = ["LOW", "MEDIUM", "HIGH"].includes(it.value) ? it.value : "MEDIUM";
+      let fill;
+      if (useZoneBandColor) {
+        const alpha = lvl === "LOW" ? 0.1 : lvl === "HIGH" ? 0.22 : 0.16;
+        fill = hexToRgba(zColor, alpha);
+      } else {
+        fill = lvl === "LOW" ? "rgba(251, 191, 36, 0.14)" : lvl === "HIGH" ? "rgba(239, 68, 68, 0.22)" : "rgba(249, 115, 22, 0.18)";
+      }
+      bands.push({ x0: (s - dayStartMs) / 60000, x1: (e - dayStartMs) / 60000, fill });
+    }
+  }
+
+  const heatBandsPlugin = {
+    id: "heatBands",
+    beforeDatasetsDraw(chart) {
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales.x) return;
+      ctx.save();
+      for (const b of bands) {
+        const left = scales.x.getPixelForValue(b.x0);
+        const right = scales.x.getPixelForValue(b.x1);
+        ctx.fillStyle = b.fill;
+        ctx.fillRect(left, chartArea.top, Math.max(1, right - left), chartArea.bottom - chartArea.top);
+      }
+      ctx.restore();
+    },
+  };
+
+  state.charts.dailyTemp?.destroy();
+  state.charts.dailyTemp = new Chart($("chart-daily-temp"), {
+    type: "line",
+    data: { datasets },
+    plugins: [heatBandsPlugin],
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "nearest", axis: "x", intersect: false },
+      plugins: {
+        legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 14 } },
+        tooltip: {
+          callbacks: {
+            title: (items) => (items.length ? `${target} ${fmtMinOfDay(items[0].parsed.x)}` : ""),
+            label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.parsed.y).toFixed(1)} °C`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          type: "linear",
+          min: 0,
+          max: dayMins,
+          ticks: {
+            stepSize: 120,
+            color: "#94a3b8",
+            callback: (v) => fmtMinOfDay(v),
+          },
+          grid: { color: "rgba(255,255,255,0.06)" },
+        },
+        y: {
+          ticks: { color: "#94a3b8", callback: (v) => `${v}°` },
+          grid: { color: "rgba(255,255,255,0.06)" },
+        },
+      },
+    },
+  });
 }
 
 function renderTable(rows) {
@@ -552,7 +703,7 @@ function renderTable(rows) {
         r.avg_inside_temp != null ? `${Number(r.avg_inside_temp).toFixed(1)}° (${r.min_inside_temp ?? "—"} / ${r.max_inside_temp ?? "—"})` : "—";
       return `
         <tr>
-          <td class="mono" style="text-align:left">${escapeHtml(fmtDateEs(r.report_date))}</td>
+          <td class="mono" style="text-align:left">${escapeHtml(fmtDate(r.report_date))}</td>
           <td>${escapeHtml(zName)}</td>
           <td class="num">${fmtHours(r.heating_seconds)}</td>
           <td class="num">${fmtDecHours(r.low_seconds)}h</td>
@@ -603,14 +754,7 @@ function applyDataset(data) {
   }
 
   if (state.lastSync?.finished_at) {
-    const when = new Date(state.lastSync.finished_at).toLocaleString("es-ES", {
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      timeZoneName: "short",
-    });
+    const when = fmtDateTimeLocal(state.lastSync.finished_at);
     const rl = state.lastSync.ratelimit_remaining != null ? ` · cuota ${state.lastSync.ratelimit_remaining}` : "";
     $("sync-status").textContent = `Última sync: ${when} (${state.lastSync.status})${rl}`;
   } else {

@@ -297,11 +297,19 @@ def parse_day_report(zone_id: str, target_date: date, report: dict[str, Any]) ->
 
     total_s = min(86400, low_s + med_s + high_s)
     measured = report.get("measuredData") or {}
-    temps = [
-        float(p["value"]["celsius"])
-        for p in (measured.get("insideTemperature") or {}).get("dataPoints", [])
-        if p.get("value") and p["value"].get("celsius") is not None
-    ]
+    temps: list[float] = []
+    inside_series: list[list[float]] = []
+    for p in (measured.get("insideTemperature") or {}).get("dataPoints", []):
+        if p.get("value") and p["value"].get("celsius") is not None:
+            c = round(float(p["value"]["celsius"]), 1)
+            temps.append(c)
+            ts = p.get("timestamp")
+            if ts:
+                dt = parse_iso_dt(ts).astimezone(local_tz)
+                if day_start <= dt <= day_end:
+                    mins = round((dt - day_start).total_seconds() / 60.0)
+                    inside_series.append([mins, c])
+
     humids = [
         float(p["value"]) * 100.0
         for p in (measured.get("humidity") or {}).get("dataPoints", [])
@@ -309,17 +317,38 @@ def parse_day_report(zone_id: str, target_date: date, report: dict[str, Any]) ->
     ]
 
     weather = report.get("weather") or {}
-    out_temps = [
-        float(p["value"]["celsius"])
-        for p in (weather.get("outsideTemperature") or {}).get("dataPoints", [])
-        if p.get("value") and p["value"].get("celsius") is not None
-    ]
+    out_temps: list[float] = []
+    outside_series: list[list[float]] = []
+    for p in (weather.get("outsideTemperature") or {}).get("dataPoints", []):
+        if p.get("value") and p["value"].get("celsius") is not None:
+            c = round(float(p["value"]["celsius"]), 1)
+            out_temps.append(c)
+            ts = p.get("timestamp")
+            if ts:
+                dt = parse_iso_dt(ts).astimezone(local_tz)
+                if day_start <= dt <= day_end:
+                    outside_series.append([round((dt - day_start).total_seconds() / 60.0), c])
     if not out_temps:
-        out_temps = [
-            float(i["value"]["temperature"]["celsius"])
-            for i in (weather.get("condition") or {}).get("dataIntervals", [])
-            if (i.get("value") or {}).get("temperature", {}).get("celsius") is not None
-        ]
+        for i in (weather.get("condition") or {}).get("dataIntervals", []):
+            val = (i.get("value") or {}).get("temperature", {}).get("celsius")
+            if val is None:
+                continue
+            c = round(float(val), 1)
+            out_temps.append(c)
+            if i.get("from"):
+                dt_s = max(day_start, parse_iso_dt(i["from"]).astimezone(local_tz))
+                if dt_s <= day_end:
+                    outside_series.append([round((dt_s - day_start).total_seconds() / 60.0), c])
+            if i.get("to"):
+                dt_e = min(day_end, parse_iso_dt(i["to"]).astimezone(local_tz))
+                if dt_e >= day_start:
+                    outside_series.append([round((dt_e - day_start).total_seconds() / 60.0), c])
+
+    def dedup_series(pts: list[list[float]]) -> list[list[float]]:
+        seen: dict[int, float] = {}
+        for m, v in pts:
+            seen[int(m)] = v
+        return [[m, seen[m]] for m in sorted(seen)]
 
     def avg_or_none(values: list[float]) -> float | None:
         return round(sum(values) / len(values), 2) if values else None
@@ -337,6 +366,8 @@ def parse_day_report(zone_id: str, target_date: date, report: dict[str, Any]) ->
         "avg_humidity": avg_or_none(humids),
         "avg_outside_temp": avg_or_none(out_temps),
         "intervals": compact_intervals,
+        "inside_temp_series": dedup_series(inside_series),
+        "outside_temp_series": dedup_series(outside_series),
         "synced_at": utc_now_iso(),
     }
 

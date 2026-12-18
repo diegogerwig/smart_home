@@ -636,6 +636,21 @@ input:focus {
   transform: translateX(-100%);
 }
 
+.daily-temp-section {
+  margin-top: 1.35rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--border);
+}
+
+.panel-header.compact {
+  margin-bottom: 0.7rem;
+}
+
+.panel-header.compact h3 {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
 /* Table */
 .table-wrap {
   overflow-x: auto;

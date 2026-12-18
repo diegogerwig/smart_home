@@ -172,6 +172,18 @@
             </div>
           </div>
           <div id="timeline-container" class="timeline-container"></div>
+          <div class="daily-temp-section">
+            <div class="panel-header compact">
+              <h3>Temperatura interior y exterior (24 h)</h3>
+              <span class="muted small">Las franjas sombreadas indican demanda de calor.</span>
+            </div>
+            <p id="daily-temp-empty" class="muted small hidden">
+              No hay curva horaria guardada para este día (se registra a partir de los nuevos sincronizados).
+            </p>
+            <div id="daily-temp-wrap" class="chart-wrap chart-md">
+              <canvas id="chart-daily-temp"></canvas>
+            </div>
+          </div>
         </section>
 
         <!-- Tabla detallada -->

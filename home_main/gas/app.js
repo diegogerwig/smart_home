@@ -1,4 +1,4 @@
-import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
+﻿import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
 
 const STORAGE_KEY = "smart_home_main_gas_key_v1";
 const READING_KEY = "smart_home_main_gas_reading_v1";
@@ -152,9 +152,9 @@ function renderMainChart(bills) {
   if (m === "eur") {
     stacked = true;
     datasets = [
-      { label: "Fijo + alquiler", data: bills.map((b) => Number(((b.fixed_eur || 0) + (b.services_eur || 0)).toFixed(2))), backgroundColor: "#64748b", stack: "s" },
+      { label: "Fijo + alquiler", data: bills.map((b) => Number(((b.fixed_eur || 0) + (b.services_eur || 0)).toFixed(2))), backgroundColor: "#52525b", stack: "s" },
       { label: "Energía", data: bills.map((b) => Number((b.variable_eur || 0).toFixed(2))), backgroundColor: "#f59e0b", stack: "s" },
-      { label: "Impuestos", data: bills.map((b) => Number(((b.gas_tax_eur || 0) + (b.iva_eur || 0)).toFixed(2))), backgroundColor: "#ef4444", stack: "s", borderRadius: { topLeft: 4, topRight: 4 } },
+      { label: "Impuestos", data: bills.map((b) => Number(((b.gas_tax_eur || 0) + (b.iva_eur || 0)).toFixed(2))), backgroundColor: "#f87171", stack: "s", borderRadius: { topLeft: 4, topRight: 4 } },
     ];
   } else {
     datasets = [{
@@ -177,10 +177,10 @@ function renderMainChart(bills) {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: stacked, labels: { color: "#cbd5e1", boxWidth: 11 } } },
+      plugins: { legend: { display: stacked, labels: { color: "#d4d4d8", boxWidth: 11 } } },
       scales: {
-        x: { stacked, ticks: { color: "#94a3b8", maxRotation: 45 }, grid: { display: false } },
-        y: { stacked, beginAtZero: true, ticks: { color: "#94a3b8" }, grid: { color: "rgba(255,255,255,0.06)" } },
+        x: { stacked, ticks: { color: "#a1a1aa", maxRotation: 45 }, grid: { display: false } },
+        y: { stacked, beginAtZero: true, ticks: { color: "#a1a1aa" }, grid: { color: "rgba(255,255,255,0.05)" } },
       },
     },
   });
@@ -205,7 +205,7 @@ function renderPriceChart(bills) {
         {
           label: "Solo energía sin IVA (€/kWh)",
           data: valid.map((b) => Number(((b.variable_eur || 0) / b.kwh).toFixed(4))),
-          borderColor: "#38bdf8",
+          borderColor: "#60a5fa",
           tension: 0.25,
           pointRadius: 2,
           borderDash: [4, 4],
@@ -215,10 +215,10 @@ function renderPriceChart(bills) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 11 } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#d4d4d8", boxWidth: 11 } } },
       scales: {
-        x: { ticks: { color: "#94a3b8", maxTicksLimit: 8 }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#94a3b8" }, grid: { color: "rgba(255,255,255,0.06)" } },
+        x: { ticks: { color: "#a1a1aa", maxTicksLimit: 8 }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#a1a1aa" }, grid: { color: "rgba(255,255,255,0.05)" } },
       },
     },
   });
@@ -248,10 +248,10 @@ function renderAnnualChart() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", boxWidth: 11 } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#d4d4d8", boxWidth: 11 } } },
       scales: {
-        x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#94a3b8" }, grid: { color: "rgba(255,255,255,0.06)" } },
+        x: { ticks: { color: "#a1a1aa" }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#a1a1aa" }, grid: { color: "rgba(255,255,255,0.05)" } },
         y1: { position: "right", beginAtZero: true, ticks: { color: "#34d399", callback: (v) => `${v} €` }, grid: { drawOnChartArea: false } },
       },
     },

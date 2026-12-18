@@ -9,88 +9,46 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared/theme.css" />
   <style>
-    :root {
-      --bg: #0b0f17;
-      --surface: #121826;
-      --surface-2: #182133;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --heat: #f97316;
-      --elec: #38bdf8;
-      --gas: #f59e0b;
-      --ok: #34d399;
-      --radius: 14px;
-      --radius-sm: 10px;
-    }
-
-    * { box-sizing: border-box; }
-
     body {
-      margin: 0;
-      min-height: 100vh;
-      background:
-        radial-gradient(circle at 15% 0%, rgba(249, 115, 22, 0.11), transparent 38%),
-        radial-gradient(circle at 85% 0%, rgba(56, 189, 248, 0.1), transparent 38%),
-        var(--bg);
-      color: var(--text);
-      font-family: "Inter", system-ui, -apple-system, sans-serif;
       display: grid;
       place-items: center;
-      padding: 2rem 1.25rem;
-      -webkit-font-smoothing: antialiased;
+      padding: 3rem 1.5rem;
     }
 
     main {
       width: 100%;
-      max-width: 1100px;
+      max-width: 1060px;
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: 2rem;
     }
 
     header {
       display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 0.75rem;
+      flex-direction: column;
+      gap: 0.45rem;
     }
 
-    h1 {
-      margin: 0;
-      font-size: 1.6rem;
-      letter-spacing: -0.02em;
+    header h1 {
+      font-size: 1.85rem;
+      font-weight: 600;
+      letter-spacing: -0.035em;
     }
 
-    p {
-      margin: 0.3rem 0 0;
+    header p {
       color: var(--muted);
       font-size: 0.92rem;
-    }
-
-    .summary-pill {
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 0.78rem;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 0.38rem 0.7rem;
-      border-radius: 999px;
-    }
-
-    .summary-pill strong {
-      color: var(--text);
+      max-width: 54ch;
     }
 
     .matrix-panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: 16px;
       overflow: hidden;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 24px 60px rgba(0, 0, 0, 0.5);
     }
 
     .matrix {
@@ -101,32 +59,31 @@
 
     .matrix th,
     .matrix td {
-      padding: 0.95rem 1rem;
+      padding: 1rem 1.1rem;
       border-bottom: 1px solid var(--border);
       border-right: 1px solid var(--border);
       vertical-align: middle;
       text-align: left;
+      white-space: normal;
     }
 
     .matrix th:last-child,
-    .matrix td:last-child {
-      border-right: none;
-    }
+    .matrix td:last-child { border-right: none; }
 
     .matrix tbody tr:last-child th,
-    .matrix tbody tr:last-child td {
-      border-bottom: none;
-    }
+    .matrix tbody tr:last-child td { border-bottom: none; }
+
+    .matrix tbody tr:hover { background: transparent; }
 
     .matrix thead th {
-      background: rgba(255, 255, 255, 0.02);
-      font-size: 0.8rem;
-      font-weight: 600;
+      background: rgba(255, 255, 255, 0.015);
+      font-size: 0.72rem;
+      font-weight: 500;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      padding-top: 0.85rem;
-      padding-bottom: 0.85rem;
+      letter-spacing: 0.06em;
+      color: var(--subtle);
+      padding-top: 0.9rem;
+      padding-bottom: 0.9rem;
     }
 
     .col-home { width: 19%; }
@@ -136,101 +93,72 @@
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      color: var(--text);
+      color: var(--text-2);
     }
 
     .dot {
-      width: 9px;
-      height: 9px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       flex-shrink: 0;
     }
 
-    .dot-heat { background: var(--heat); }
-    .dot-elec { background: var(--elec); }
-    .dot-gas { background: var(--gas); }
-
     .home-cell {
-      background: rgba(255, 255, 255, 0.012);
+      background: rgba(255, 255, 255, 0.008);
     }
 
     .home-id {
       display: inline-flex;
       align-items: center;
-      gap: 0.7rem;
+      gap: 0.75rem;
     }
 
     .flag-icon {
-      width: 30px;
-      height: 20px;
+      width: 28px;
+      height: 19px;
       border-radius: 4px;
-      overflow: hidden;
-      flex-shrink: 0;
-      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 4px 10px rgba(0, 0, 0, 0.35);
-      display: block;
     }
 
     .home-code {
-      display: block;
-      font-size: 1.05rem;
-      font-weight: 700;
-      letter-spacing: 0.01em;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
       color: var(--text);
-    }
-
-    .home-label {
-      display: block;
-      margin-top: 0.15rem;
-      font-size: 0.8rem;
-      font-weight: 400;
-      color: var(--muted);
     }
 
     .cell-stack {
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
+      gap: 0.55rem;
     }
 
     .cell-card {
       display: flex;
       flex-direction: column;
-      gap: 0.45rem;
-      padding: 0.9rem 1rem;
-      border-radius: var(--radius-sm);
+      gap: 0.3rem;
+      padding: 0.88rem 1rem;
+      border-radius: 10px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       text-decoration: none;
       color: inherit;
-      transition: border-color 0.15s, transform 0.15s, background 0.15s;
+      transition: border-color 0.16s, background 0.16s;
     }
 
     .cell-card.active:hover {
-      transform: translateY(-2px);
-      background: #1c263b;
+      background: var(--surface-3);
+      border-color: var(--border-strong);
     }
 
-    .cell-card.active.heat:hover {
-      border-color: rgba(249, 115, 22, 0.6);
-    }
-
-    .cell-card.active.elec:hover {
-      border-color: rgba(56, 189, 248, 0.6);
-    }
-
-    .cell-card.active.garage:hover {
-      border-color: rgba(45, 212, 191, 0.6);
-    }
-
-    .cell-card.active.gas:hover {
-      border-color: rgba(245, 158, 11, 0.6);
+    .cell-card.active:hover .cell-arrow {
+      color: var(--text);
+      transform: translateX(3px);
     }
 
     .cell-card.pending {
-      background: rgba(24, 33, 51, 0.45);
-      border-style: dashed;
-      border-color: rgba(255, 255, 255, 0.07);
-      opacity: 0.68;
+      background: transparent;
+      border-color: rgba(255, 255, 255, 0.04);
+      opacity: 0.42;
       cursor: default;
     }
 
@@ -241,59 +169,58 @@
       gap: 0.5rem;
     }
 
-    .cell-provider {
+    .cell-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .cell-title {
       font-size: 0.88rem;
       font-weight: 600;
       color: var(--text);
+      letter-spacing: -0.01em;
     }
 
     .cell-desc {
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       color: var(--muted);
-      line-height: 1.35;
+      line-height: 1.4;
     }
 
-    .status {
-      font-size: 0.68rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 2px 7px;
-      border-radius: 999px;
-      white-space: nowrap;
+    .cell-arrow {
+      font-size: 0.85rem;
+      color: var(--subtle);
+      transition: transform 0.16s, color 0.16s;
     }
 
-    .status-live {
-      background: rgba(52, 211, 153, 0.14);
-      color: #6ee7b7;
-      border: 1px solid rgba(52, 211, 153, 0.3);
-    }
-
-    .status-soon {
-      background: rgba(148, 163, 184, 0.1);
-      color: var(--muted);
-      border: 1px solid var(--border);
+    .cell-muted-tag {
+      font-size: 0.72rem;
+      color: var(--subtle);
     }
 
     .mobile-app-label {
       display: none;
-      font-size: 0.72rem;
-      font-weight: 600;
+      font-size: 0.7rem;
+      font-weight: 500;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
+      letter-spacing: 0.06em;
+      color: var(--subtle);
       align-items: center;
       gap: 0.4rem;
-      margin-bottom: 0.25rem;
+      margin-bottom: 0.35rem;
     }
 
     footer {
-      font-size: 0.8rem;
-      color: var(--muted);
+      font-size: 0.78rem;
+      color: var(--subtle);
       text-align: center;
     }
 
-    @media (max-width: 680px) {
+    @media (max-width: 720px) {
+      body { padding: 1.75rem 1rem; }
+      header h1 { font-size: 1.5rem; }
+
       .matrix,
       .matrix tbody,
       .matrix tr,
@@ -303,43 +230,31 @@
         width: 100%;
       }
 
-      .matrix thead {
-        display: none;
-      }
+      .matrix thead { display: none; }
 
       .matrix th,
       .matrix td {
         border-right: none;
         border-bottom: none;
-        padding: 0.6rem 1rem;
+        padding: 0.5rem 1rem;
       }
 
       .matrix tbody tr {
-        border-bottom: 1px solid var(--border-strong);
-        padding: 0.45rem 0 0.75rem;
+        border-bottom: 1px solid var(--border);
+        padding: 0.65rem 0 0.85rem;
       }
 
-      .matrix tbody tr:last-child {
-        border-bottom: none;
-      }
-
-      .home-cell {
-        padding-bottom: 0.35rem;
-      }
-
-      .mobile-app-label {
-        display: inline-flex;
-      }
+      .matrix tbody tr:last-child { border-bottom: none; }
+      .home-cell { padding-bottom: 0.35rem; }
+      .mobile-app-label { display: inline-flex; }
     }
   </style>
 </head>
 <body>
   <main>
     <header>
-      <div>
-        <h1>Smart Home</h1>
-        <p>Panel privado. Cada módulo requiere autenticación y se descifra en local.</p>
-      </div>
+      <h1>Smart Home</h1>
+      <p>Panel privado por vivienda y suministro. Cada módulo requiere autenticación y descifra sus datos en local.</p>
     </header>
 
     <section class="matrix-panel" aria-label="Matriz de viviendas y aplicaciones">
@@ -373,28 +288,28 @@
             </th>
             <td>
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
-              <a class="cell-card active heat" href="./home_main/heating/">
+              <a class="cell-card active" href="./home_main/heating/">
                 <div class="cell-top">
-                  <span class="cell-provider">Calefacción</span>
-                  <span class="status status-live">Abrir →</span>
+                  <span class="cell-title-wrap"><span class="dot dot-heat"></span><span class="cell-title">Calefacción</span></span>
+                  <span class="cell-arrow">→</span>
                 </div>
-                <span class="cell-desc">Seguimiento diario y cronograma.</span>
+                <span class="cell-desc">Demanda diaria, circuitos y cronograma.</span>
               </a>
             </td>
             <td>
               <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
               <div class="cell-stack">
-                <a class="cell-card active elec" href="./home_main/electricity/">
+                <a class="cell-card active" href="./home_main/electricity/">
                   <div class="cell-top">
-                    <span class="cell-provider">Vivienda</span>
-                    <span class="status status-live">Abrir →</span>
+                    <span class="cell-title-wrap"><span class="dot dot-elec"></span><span class="cell-title">Vivienda</span></span>
+                    <span class="cell-arrow">→</span>
                   </div>
                   <span class="cell-desc">Consumo horario, histórico y costes.</span>
                 </a>
-                <a class="cell-card active garage" href="./home_main/garage/">
+                <a class="cell-card active" href="./home_main/garage/">
                   <div class="cell-top">
-                    <span class="cell-provider">Garaje</span>
-                    <span class="status status-live">Abrir →</span>
+                    <span class="cell-title-wrap"><span class="dot dot-garage"></span><span class="cell-title">Garaje</span></span>
+                    <span class="cell-arrow">→</span>
                   </div>
                   <span class="cell-desc">Contador independiente de garaje.</span>
                 </a>
@@ -402,10 +317,10 @@
             </td>
             <td>
               <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
-              <a class="cell-card active gas" href="./home_main/gas/">
+              <a class="cell-card active" href="./home_main/gas/">
                 <div class="cell-top">
-                  <span class="cell-provider">Gas</span>
-                  <span class="status status-live">Abrir →</span>
+                  <span class="cell-title-wrap"><span class="dot dot-gas"></span><span class="cell-title">Gas</span></span>
+                  <span class="cell-arrow">→</span>
                 </div>
                 <span class="cell-desc">Histórico de facturas, kWh, m³ y costes.</span>
               </a>
@@ -434,18 +349,18 @@
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
               <div class="cell-card pending" aria-disabled="true">
                 <div class="cell-top">
-                  <span class="cell-provider">Calefacción</span>
-                  <span class="status status-soon">Pendiente</span>
+                  <span class="cell-title">Calefacción</span>
+                  <span class="cell-muted-tag">—</span>
                 </div>
                 <span class="cell-desc">No disponible.</span>
               </div>
             </td>
             <td>
               <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
-              <a class="cell-card active elec" href="./home_2/electricity/">
+              <a class="cell-card active" href="./home_2/electricity/">
                 <div class="cell-top">
-                  <span class="cell-provider">Electricidad</span>
-                  <span class="status status-live">Abrir →</span>
+                  <span class="cell-title-wrap"><span class="dot dot-elec"></span><span class="cell-title">Electricidad</span></span>
+                  <span class="cell-arrow">→</span>
                 </div>
                 <span class="cell-desc">Consumo horario, histórico y costes.</span>
               </a>
@@ -454,8 +369,8 @@
               <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
               <div class="cell-card pending" aria-disabled="true">
                 <div class="cell-top">
-                  <span class="cell-provider">Gas</span>
-                  <span class="status status-soon">—</span>
+                  <span class="cell-title">Gas</span>
+                  <span class="cell-muted-tag">—</span>
                 </div>
                 <span class="cell-desc">No disponible.</span>
               </div>
@@ -485,8 +400,8 @@
               <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
               <div class="cell-card pending" aria-disabled="true">
                 <div class="cell-top">
-                  <span class="cell-provider">Calefacción</span>
-                  <span class="status status-soon">Pendiente</span>
+                  <span class="cell-title">Calefacción</span>
+                  <span class="cell-muted-tag">—</span>
                 </div>
                 <span class="cell-desc">No disponible.</span>
               </div>
@@ -495,8 +410,8 @@
               <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
               <div class="cell-card pending" aria-disabled="true">
                 <div class="cell-top">
-                  <span class="cell-provider">Electricidad</span>
-                  <span class="status status-soon">Pendiente</span>
+                  <span class="cell-title">Electricidad</span>
+                  <span class="cell-muted-tag">—</span>
                 </div>
                 <span class="cell-desc">No disponible.</span>
               </div>
@@ -505,8 +420,8 @@
               <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
               <div class="cell-card pending" aria-disabled="true">
                 <div class="cell-top">
-                  <span class="cell-provider">Gas</span>
-                  <span class="status status-soon">—</span>
+                  <span class="cell-title">Gas</span>
+                  <span class="cell-muted-tag">—</span>
                 </div>
                 <span class="cell-desc">No disponible.</span>
               </div>
@@ -517,7 +432,7 @@
     </section>
 
     <footer>
-      Cada módulo protege sus propios datos cifrados. Ninguna credencial ni dato personal se almacena en claro.
+      Cifrado AES-256-GCM en cliente. Ninguna credencial ni dato personal se almacena en claro.
     </footer>
   </main>
 </body>

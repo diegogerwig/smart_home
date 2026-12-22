@@ -1,14 +1,15 @@
 ﻿import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
+import { saveSso, clearSso, trySsoUnlock } from "../../shared/auth.js?v=soft2";
 
 const STORAGE_KEY = "smart_home_main_electricity_key_v1";
 const TARIFF_STORAGE_KEY = "smart_home_main_electricity_tariff_v1";
 const DATA_URL = "./data/electricity.enc.json";
 
 const COLORS = {
-  P1: "#cc6f6f",
-  P2: "#c9a14a",
-  P3: "#4b9c7e",
-  total: "#4b86b4",
+  P1: "#df8686",
+  P2: "#e0bb6e",
+  P3: "#6fc4a0",
+  total: "#72acd9",
 };
 
 // Valores genéricos de ejemplo (sin impuestos). Ajusta tu tarifa en el panel; se guarda solo en localStorage.
@@ -586,7 +587,7 @@ function renderMainChart(days) {
         }
       },
       plugins: {
-        legend: { labels: { color: "#3b525c", boxWidth: 11 } },
+        legend: { labels: { color: "#cedce3", boxWidth: 11 } },
         tooltip: {
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${fmtNum(ctx.parsed.y, 2)} ${isEur ? "€" : "kWh"}`,
@@ -594,12 +595,12 @@ function renderMainChart(days) {
         },
       },
       scales: {
-        x: { stacked: state.stackBy === "period", ticks: { color: "#5a737e", maxRotation: 0 }, grid: { display: false } },
+        x: { stacked: state.stackBy === "period", ticks: { color: "#a2b8c4", maxRotation: 0 }, grid: { display: false } },
         y: {
           stacked: state.stackBy === "period",
           beginAtZero: true,
-          ticks: { color: "#5a737e", callback: (v) => (isEur ? `${v} €` : `${v}`) },
-          grid: { color: "rgba(34,52,60,0.08)" },
+          ticks: { color: "#a2b8c4", callback: (v) => (isEur ? `${v} €` : `${v}`) },
+          grid: { color: "rgba(205,224,232,0.09)" },
         },
       },
     },
@@ -627,7 +628,7 @@ function renderDonut(days) {
       datasets: [{
         data: [p1, p2, p3].map((v) => Number(v.toFixed(2))),
         backgroundColor: [COLORS.P1, COLORS.P2, COLORS.P3],
-        borderColor: "#f7fafb",
+        borderColor: "#2d3c48",
         borderWidth: 2,
       }],
     },
@@ -636,7 +637,7 @@ function renderDonut(days) {
       maintainAspectRatio: false,
       cutout: "62%",
       plugins: {
-        legend: { position: "bottom", labels: { color: "#3b525c", padding: 14, boxWidth: 11 } },
+        legend: { position: "bottom", labels: { color: "#cedce3", padding: 14, boxWidth: 11 } },
         tooltip: {
           callbacks: {
             label: (ctx) => `${fmtNum(ctx.parsed, 2)} kWh (${fmtNum((ctx.parsed / sum) * 100, 1)} %)`,
@@ -694,10 +695,10 @@ function renderMaxPower() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#3b525c", boxWidth: 10, font: { size: 11 } } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#cedce3", boxWidth: 10, font: { size: 11 } } } },
       scales: {
-        x: { ticks: { color: "#5a737e" }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#5a737e", callback: (v) => `${v} kW` }, grid: { color: "rgba(34,52,60,0.08)" } },
+        x: { ticks: { color: "#a2b8c4" }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#a2b8c4", callback: (v) => `${v} kW` }, grid: { color: "rgba(205,224,232,0.09)" } },
       },
     },
   });
@@ -754,8 +755,8 @@ function renderHourlyChart() {
         },
       },
       scales: {
-        x: { ticks: { color: "#5a737e" }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#5a737e" }, grid: { color: "rgba(34,52,60,0.08)" } },
+        x: { ticks: { color: "#a2b8c4" }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#a2b8c4" }, grid: { color: "rgba(205,224,232,0.09)" } },
       },
     },
   });
@@ -946,6 +947,7 @@ function bindEvents() {
       } else {
         sessionStorage.setItem(STORAGE_KEY, b64);
       }
+      saveSso(user, pass, $("login-remember").checked);
       await loadAndUnlock(key);
     } catch {
       errEl.textContent = "Usuario o contraseña incorrectos.";
@@ -968,6 +970,7 @@ function bindEvents() {
   });
   $("btn-logout").addEventListener("click", () => {
     clearSavedKey();
+    clearSso();
     state.aesKey = null;
     $("login-password").value = "";
     showView("login");
@@ -1090,7 +1093,13 @@ async function init() {
   }
   try {
     const env = await fetchEnvelope();
-    showView(env ? "login" : "nodata");
+    if (!env) { showView("nodata"); return; }
+    const ssoRes = await trySsoUnlock(env, STORAGE_KEY);
+    if (ssoRes) {
+      await loadAndUnlock(ssoRes.key);
+      return;
+    }
+    showView("login");
   } catch {
     showView("login");
   }

@@ -1,4 +1,5 @@
 ﻿import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
+import { saveSso, clearSso, trySsoUnlock } from "../../shared/auth.js?v=soft2";
 
 const STORAGE_KEY = "smart_home_main_gas_key_v1";
 const READING_KEY = "smart_home_main_gas_reading_v1";
@@ -152,9 +153,9 @@ function renderMainChart(bills) {
   if (m === "eur") {
     stacked = true;
     datasets = [
-      { label: "Fijo + alquiler", data: bills.map((b) => Number(((b.fixed_eur || 0) + (b.services_eur || 0)).toFixed(2))), backgroundColor: "#7f98a6", stack: "s" },
-      { label: "Energía", data: bills.map((b) => Number((b.variable_eur || 0).toFixed(2))), backgroundColor: "#c9a14a", stack: "s" },
-      { label: "Impuestos", data: bills.map((b) => Number(((b.gas_tax_eur || 0) + (b.iva_eur || 0)).toFixed(2))), backgroundColor: "#cc6f6f", stack: "s", borderRadius: { topLeft: 4, topRight: 4 } },
+      { label: "Fijo + alquiler", data: bills.map((b) => Number(((b.fixed_eur || 0) + (b.services_eur || 0)).toFixed(2))), backgroundColor: "#7a92a1", stack: "s" },
+      { label: "Energía", data: bills.map((b) => Number((b.variable_eur || 0).toFixed(2))), backgroundColor: "#e0bb6e", stack: "s" },
+      { label: "Impuestos", data: bills.map((b) => Number(((b.gas_tax_eur || 0) + (b.iva_eur || 0)).toFixed(2))), backgroundColor: "#df8686", stack: "s", borderRadius: { topLeft: 4, topRight: 4 } },
     ];
   } else {
     datasets = [{
@@ -164,7 +165,7 @@ function renderMainChart(bills) {
         if (m === "kwh_day") return Number(((b.kwh || 0) / (b.days || 1)).toFixed(2));
         return Number((b.kwh || 0).toFixed(1));
       }),
-      backgroundColor: "#c9a14a",
+      backgroundColor: "#e0bb6e",
       borderRadius: 4,
     }];
   }
@@ -177,10 +178,10 @@ function renderMainChart(bills) {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: stacked, labels: { color: "#3b525c", boxWidth: 11 } } },
+      plugins: { legend: { display: stacked, labels: { color: "#cedce3", boxWidth: 11 } } },
       scales: {
-        x: { stacked, ticks: { color: "#5a737e", maxRotation: 45 }, grid: { display: false } },
-        y: { stacked, beginAtZero: true, ticks: { color: "#5a737e" }, grid: { color: "rgba(34,52,60,0.08)" } },
+        x: { stacked, ticks: { color: "#a2b8c4", maxRotation: 45 }, grid: { display: false } },
+        y: { stacked, beginAtZero: true, ticks: { color: "#a2b8c4" }, grid: { color: "rgba(205,224,232,0.09)" } },
       },
     },
   });
@@ -197,7 +198,7 @@ function renderPriceChart(bills) {
         {
           label: "Total incl. (€/kWh)",
           data: valid.map((b) => Number((b.total_eur / b.kwh).toFixed(4))),
-          borderColor: "#c9a14a",
+          borderColor: "#e0bb6e",
           backgroundColor: "rgba(245,158,11,0.12)",
           tension: 0.25,
           pointRadius: 2.5,
@@ -205,7 +206,7 @@ function renderPriceChart(bills) {
         {
           label: "Solo energía sin IVA (€/kWh)",
           data: valid.map((b) => Number(((b.variable_eur || 0) / b.kwh).toFixed(4))),
-          borderColor: "#4b86b4",
+          borderColor: "#72acd9",
           tension: 0.25,
           pointRadius: 2,
           borderDash: [4, 4],
@@ -215,10 +216,10 @@ function renderPriceChart(bills) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#3b525c", boxWidth: 11 } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#cedce3", boxWidth: 11 } } },
       scales: {
-        x: { ticks: { color: "#5a737e", maxTicksLimit: 8 }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#5a737e" }, grid: { color: "rgba(34,52,60,0.08)" } },
+        x: { ticks: { color: "#a2b8c4", maxTicksLimit: 8 }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#a2b8c4" }, grid: { color: "rgba(205,224,232,0.09)" } },
       },
     },
   });
@@ -242,17 +243,17 @@ function renderAnnualChart() {
       labels: years,
       datasets: [
         { label: "kWh", data: years.map((y) => Math.round(byYear.get(y).kwh)), backgroundColor: "rgba(245,158,11,0.75)", borderRadius: 4, yAxisID: "y" },
-        { label: "Coste (€)", data: years.map((y) => Number(byYear.get(y).eur.toFixed(0))), type: "line", borderColor: "#4b9c7e", backgroundColor: "#4b9c7e", tension: 0.2, yAxisID: "y1" },
+        { label: "Coste (€)", data: years.map((y) => Number(byYear.get(y).eur.toFixed(0))), type: "line", borderColor: "#6fc4a0", backgroundColor: "#6fc4a0", tension: 0.2, yAxisID: "y1" },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#3b525c", boxWidth: 11 } } },
+      plugins: { legend: { position: "bottom", labels: { color: "#cedce3", boxWidth: 11 } } },
       scales: {
-        x: { ticks: { color: "#5a737e" }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: "#5a737e" }, grid: { color: "rgba(34,52,60,0.08)" } },
-        y1: { position: "right", beginAtZero: true, ticks: { color: "#4b9c7e", callback: (v) => `${v} €` }, grid: { drawOnChartArea: false } },
+        x: { ticks: { color: "#a2b8c4" }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { color: "#a2b8c4" }, grid: { color: "rgba(205,224,232,0.09)" } },
+        y1: { position: "right", beginAtZero: true, ticks: { color: "#6fc4a0", callback: (v) => `${v} €` }, grid: { drawOnChartArea: false } },
       },
     },
   });
@@ -363,10 +364,13 @@ function bindEvents() {
     try {
       const env = await fetchEnvelope();
       if (!env) { showView("nodata"); return; }
-      const key = await deriveKey($("login-user").value, $("login-password").value, b64ToBytes(env.salt), Number(env.iter || 600000));
+      const u = $("login-user").value;
+      const p = $("login-password").value;
+      const key = await deriveKey(u, p, b64ToBytes(env.salt), Number(env.iter || 600000));
       await decryptEnvelope(env, key);
       const b64 = bytesToB64(new Uint8Array(await crypto.subtle.exportKey("raw", key)));
       ($("login-remember").checked ? localStorage : sessionStorage).setItem(STORAGE_KEY, b64);
+      saveSso(u, p, $("login-remember").checked);
       await unlock(key);
     } catch {
       err.textContent = "Usuario o contraseña incorrectos.";
@@ -381,6 +385,7 @@ function bindEvents() {
   $("btn-logout").addEventListener("click", () => {
     sessionStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_KEY);
+    clearSso();
     $("login-password").value = "";
     showView("login");
   });
@@ -436,7 +441,13 @@ async function init() {
   }
   try {
     const env = await fetchEnvelope();
-    showView(env ? "login" : "nodata");
+    if (!env) { showView("nodata"); return; }
+    const ssoRes = await trySsoUnlock(env, STORAGE_KEY);
+    if (ssoRes) {
+      await unlock(ssoRes.key);
+      return;
+    }
+    showView("login");
   } catch {
     showView("login");
   }

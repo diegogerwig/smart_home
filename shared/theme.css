@@ -184,12 +184,12 @@ input:focus {
 .btn-ghost:hover:not(:disabled) { background: var(--surface-3); border-color: var(--border-strong); color: var(--text); }
 .error-text { color: var(--danger); font-size: 0.8rem; }
 
-/* Dashboard shell — full width, compact */
+/* Dashboard shell — proportional, compact */
 .dashboard {
   width: 100%;
-  max-width: none;
+  max-width: 1360px;
   min-height: 100vh;
-  margin: 0;
+  margin: 0 auto;
   padding: 0.9rem 1.35rem 1.75rem;
   display: flex;
   flex-direction: column;

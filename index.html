@@ -9,344 +9,202 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="shared/theme.css?v=soft2" />
+  <link rel="stylesheet" href="shared/theme.css?v=soft3" />
   <style>
-    body {
+    .portal-shell {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem 2.5rem;
       display: flex;
-      min-height: 100vh;
-      padding: 1.15rem 1.5rem;
+      flex-direction: column;
+      gap: 1.15rem;
     }
 
-    main {
-      width: 100%;
-      flex: 1;
+    .homes-list {
       display: flex;
       flex-direction: column;
       gap: 1rem;
     }
 
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 0.4rem;
-    }
-
-    header h1 {
-      font-size: 1.35rem;
-      font-weight: 600;
-      letter-spacing: -0.025em;
-    }
-
-    header p {
-      color: var(--muted);
-      font-size: 0.82rem;
-    }
-
-    .matrix-panel {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
+    .home-section {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
+      border-radius: var(--radius);
+      padding: 1rem 1.15rem;
       box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
     }
 
-    .matrix {
-      width: 100%;
-      height: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-    }
-
-    .matrix th,
-    .matrix td {
-      padding: 0.7rem 0.85rem;
-      border-bottom: 1px solid var(--border);
-      border-right: 1px solid var(--border);
-      vertical-align: middle;
-      text-align: left;
-      white-space: normal;
-    }
-
-    .matrix th:last-child,
-    .matrix td:last-child { border-right: none; }
-
-    .matrix tbody tr:last-child th,
-    .matrix tbody tr:last-child td { border-bottom: none; }
-
-    .matrix tbody tr:hover { background: transparent; }
-
-    .matrix thead th {
-      background: rgba(205, 224, 232, 0.04);
-      font-size: 0.7rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--subtle);
-      padding-top: 0.65rem;
-      padding-bottom: 0.65rem;
-    }
-
-    .col-home { width: 84px; text-align: center !important; }
-    .col-app { width: calc((100% - 84px) / 3); }
-
-    .col-head {
-      display: inline-flex;
+    .home-section.empty {
+      flex-direction: row;
+      justify-content: space-between;
       align-items: center;
-      gap: 0.45rem;
-      color: var(--text-2);
+      padding: 0.75rem 1.15rem;
+      opacity: 0.7;
     }
 
-    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-
-    .home-cell {
-      background: rgba(205, 224, 232, 0.025);
-      text-align: center !important;
+    .home-head {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
     }
 
-    .flag-icon {
-      width: 38px;
-      height: 25px;
-      border-radius: 4px;
-      margin: 0 auto;
+    .home-head .flag-icon {
+      width: 28px;
+      height: 19px;
+      border-radius: 3px;
     }
 
-    .cell-stack {
+    .home-name {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+
+    .home-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .mod-card {
       display: flex;
       flex-direction: column;
-      gap: 0.45rem;
-    }
-
-    .cell-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.22rem;
-      padding: 0.7rem 0.85rem;
-      border-radius: 9px;
+      justify-content: space-between;
+      gap: 0.55rem;
+      padding: 0.85rem 0.95rem;
+      border-radius: 10px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       text-decoration: none;
       color: inherit;
-      transition: border-color 0.15s, background 0.15s;
+      transition: border-color 0.15s, background 0.15s, transform 0.15s;
     }
 
-    .cell-card.active:hover {
+    .mod-card:hover {
       background: var(--surface-3);
       border-color: var(--border-strong);
+      transform: translateY(-1px);
     }
 
-    .cell-card.active:hover .cell-arrow {
-      color: var(--text);
-      transform: translateX(3px);
-    }
-
-    .cell-card.pending {
-      background: rgba(54, 71, 85, 0.35);
-      border-color: rgba(205, 224, 232, 0.07);
-      opacity: 0.5;
-      cursor: default;
-    }
-
-    .cell-top {
+    .mod-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 0.5rem;
     }
 
-    .cell-title-wrap {
+    .mod-label {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
-    }
-
-    .cell-title { font-size: 0.85rem; font-weight: 600; color: var(--text); }
-    .cell-desc { font-size: 0.75rem; color: var(--muted); line-height: 1.35; }
-    .cell-arrow { font-size: 0.82rem; color: var(--subtle); transition: transform 0.15s, color 0.15s; }
-    .cell-muted-tag { font-size: 0.72rem; color: var(--subtle); }
-
-    .mobile-app-label {
-      display: none;
-      font-size: 0.68rem;
+      gap: 0.42rem;
+      font-size: 0.82rem;
       font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--subtle);
-      align-items: center;
-      gap: 0.35rem;
-      margin-bottom: 0.25rem;
+      color: var(--text-2);
     }
 
-    @media (max-width: 720px) {
-      body { padding: 0.9rem 0.8rem; }
-      .matrix, .matrix tbody, .matrix tr, .matrix th, .matrix td { display: block; width: 100%; }
-      .matrix thead { display: none; }
-      .matrix th, .matrix td { border-right: none; border-bottom: none; padding: 0.4rem 0.8rem; }
-      .matrix tbody tr { border-bottom: 1px solid var(--border); padding: 0.5rem 0 0.7rem; }
-      .matrix tbody tr:last-child { border-bottom: none; }
-      .home-cell { text-align: left !important; padding-bottom: 0.2rem; }
-      .flag-icon { margin: 0; }
-      .mobile-app-label { display: inline-flex; }
+    .mod-provider {
+      font-size: 0.68rem;
+      color: var(--subtle);
+      background: rgba(205, 224, 232, 0.06);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .mod-kpi {
+      font-family: "Inter", sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.38rem;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .mod-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .mod-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--subtle);
+      padding-top: 0.35rem;
+      border-top: 1px solid rgba(205, 224, 232, 0.08);
+    }
+
+    .mod-card:hover .mod-arrow {
+      color: var(--text);
+      transform: translateX(3px);
+    }
+
+    .mod-arrow { transition: transform 0.15s, color 0.15s; }
+
+    @media (max-width: 640px) {
+      .portal-shell { padding: 0.9rem 0.85rem 1.75rem; }
+      .modules-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>Smart Home</h1>
-      <p>Panel privado por vivienda y suministro.</p>
+  <!-- Vista pública: únicamente acceso protegido (sin datos ni estructura) -->
+  <section id="view-login" class="auth-screen">
+    <div class="auth-card">
+      <div>
+        <h1>Smart Home</h1>
+        <p class="subtitle">Acceso privado</p>
+      </div>
+      <form id="login-form" class="stack">
+        <label class="field">
+          <span>Usuario</span>
+          <input type="text" id="login-user" autocomplete="username" required />
+        </label>
+        <label class="field">
+          <span>Contraseña</span>
+          <input type="password" id="login-password" autocomplete="current-password" required />
+        </label>
+        <label class="check-field">
+          <input type="checkbox" id="login-remember" />
+          <span>Recordar sesión en este navegador</span>
+        </label>
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" id="login-submit" class="btn btn-primary">Entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Panel privado (renderizado únicamente tras descifrar portal.enc.json) -->
+  <div id="view-portal" class="portal-shell hidden">
+    <header class="topbar">
+      <div>
+        <h1>Smart Home</h1>
+        <div class="meta-line">
+          <span id="portal-status" class="muted small">Resumen general</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-refresh" class="btn btn-ghost">↻ Actualizar</button>
+        <button id="btn-logout" class="btn btn-ghost">Salir</button>
+      </div>
     </header>
+    <main id="homes-container" class="homes-list"></main>
+  </div>
 
-    <section class="matrix-panel" aria-label="Matriz de viviendas y aplicaciones">
-      <table class="matrix">
-        <thead>
-          <tr>
-            <th class="col-home" scope="col"></th>
-            <th class="col-app" scope="col">
-              <span class="col-head"><span class="dot dot-heat"></span>Calefacción</span>
-            </th>
-            <th class="col-app" scope="col">
-              <span class="col-head"><span class="dot dot-elec"></span>Electricidad</span>
-            </th>
-            <th class="col-app" scope="col">
-              <span class="col-head"><span class="dot dot-gas"></span>Gas</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th class="home-cell" scope="row">
-              <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true">
-                <rect width="30" height="20" fill="#d52b1e"/>
-                <path d="M0 0L30 20M30 0L0 20" stroke="#009b48" stroke-width="3.4"/>
-                <path d="M15 0V20M0 10H30" stroke="#ffffff" stroke-width="3.4"/>
-              </svg>
-            </th>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
-              <a class="cell-card active" href="./home_main/heating/">
-                <div class="cell-top">
-                  <span class="cell-title-wrap"><span class="dot dot-heat"></span><span class="cell-title">Calefacción</span></span>
-                  <span class="cell-arrow">→</span>
-                </div>
-                <span class="cell-desc">Demanda diaria, circuitos y cronograma.</span>
-              </a>
-            </td>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
-              <div class="cell-stack">
-                <a class="cell-card active" href="./home_main/electricity/">
-                  <div class="cell-top">
-                    <span class="cell-title-wrap"><span class="dot dot-elec"></span><span class="cell-title">Vivienda</span></span>
-                    <span class="cell-arrow">→</span>
-                  </div>
-                  <span class="cell-desc">Consumo horario, histórico y costes.</span>
-                </a>
-                <a class="cell-card active" href="./home_main/garage/">
-                  <div class="cell-top">
-                    <span class="cell-title-wrap"><span class="dot dot-garage"></span><span class="cell-title">Garaje</span></span>
-                    <span class="cell-arrow">→</span>
-                  </div>
-                  <span class="cell-desc">Contador independiente de garaje.</span>
-                </a>
-              </div>
-            </td>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
-              <a class="cell-card active" href="./home_main/gas/">
-                <div class="cell-top">
-                  <span class="cell-title-wrap"><span class="dot dot-gas"></span><span class="cell-title">Gas</span></span>
-                  <span class="cell-arrow">→</span>
-                </div>
-                <span class="cell-desc">Histórico de facturas, kWh, m³ y costes.</span>
-              </a>
-            </td>
-          </tr>
-
-          <tr>
-            <th class="home-cell" scope="row">
-              <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true">
-                <rect width="30" height="20" fill="#fcdd09"/>
-                <rect y="2.22" width="30" height="2.22" fill="#da121a"/>
-                <rect y="6.67" width="30" height="2.22" fill="#da121a"/>
-                <rect y="11.11" width="30" height="2.22" fill="#da121a"/>
-                <rect y="15.56" width="30" height="2.22" fill="#da121a"/>
-                <rect width="8.5" height="20" fill="#0052a5"/>
-                <rect x="8.1" width="0.8" height="20" fill="#fcdd09"/>
-                <path d="M2 13V8.2l1.2 1.4L4.25 7l1.05 2.6L6.5 8.2V13Z" fill="#fcdd09"/>
-                <rect x="2" y="13.4" width="4.5" height="1.1" rx="0.4" fill="#da121a"/>
-              </svg>
-            </th>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
-              <div class="cell-card pending" aria-disabled="true">
-                <div class="cell-top"><span class="cell-title">Calefacción</span><span class="cell-muted-tag">—</span></div>
-                <span class="cell-desc">No disponible.</span>
-              </div>
-            </td>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
-              <a class="cell-card active" href="./home_2/electricity/">
-                <div class="cell-top">
-                  <span class="cell-title-wrap"><span class="dot dot-elec"></span><span class="cell-title">Electricidad</span></span>
-                  <span class="cell-arrow">→</span>
-                </div>
-                <span class="cell-desc">Consumo horario, histórico y costes.</span>
-              </a>
-            </td>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
-              <div class="cell-card pending" aria-disabled="true">
-                <div class="cell-top"><span class="cell-title">Gas</span><span class="cell-muted-tag">—</span></div>
-                <span class="cell-desc">No disponible.</span>
-              </div>
-            </td>
-          </tr>
-
-          <tr>
-            <th class="home-cell" scope="row">
-              <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true">
-                <rect width="30" height="20" fill="#0066b3"/>
-                <g fill="#fcdd09">
-                  <rect x="10.2" y="3.2" width="2.2" height="13.6" rx="0.5"/>
-                  <rect x="5.6" y="7.1" width="11.4" height="2.1" rx="0.5"/>
-                  <circle cx="11.3" cy="8.15" r="1.45"/>
-                  <circle cx="7.4" cy="11.4" r="1.05"/>
-                  <circle cx="15.2" cy="11.4" r="1.05"/>
-                  <rect x="7.15" y="9.2" width="0.5" height="1.3"/>
-                  <rect x="14.95" y="9.2" width="0.5" height="1.3"/>
-                </g>
-              </svg>
-            </th>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-heat"></span>Calefacción</span>
-              <div class="cell-card pending" aria-disabled="true">
-                <div class="cell-top"><span class="cell-title">Calefacción</span><span class="cell-muted-tag">—</span></div>
-                <span class="cell-desc">No disponible.</span>
-              </div>
-            </td>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-elec"></span>Electricidad</span>
-              <div class="cell-card pending" aria-disabled="true">
-                <div class="cell-top"><span class="cell-title">Electricidad</span><span class="cell-muted-tag">—</span></div>
-                <span class="cell-desc">No disponible.</span>
-              </div>
-            </td>
-            <td>
-              <span class="mobile-app-label"><span class="dot dot-gas"></span>Gas</span>
-              <div class="cell-card pending" aria-disabled="true">
-                <div class="cell-top"><span class="cell-title">Gas</span><span class="cell-muted-tag">—</span></div>
-                <span class="cell-desc">No disponible.</span>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-  </main>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script type="module" src="portal.js?v=soft3"></script>
 </body>
 </html>

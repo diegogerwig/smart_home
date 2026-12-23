@@ -1,12 +1,7 @@
 name: Sync home_main / heating (tado°)
 
 on:
-  schedule:
-    # Cierre del día antes de medianoche (CET/CEST)
-    - cron: "47 21,22 * * *"
-    - cron: "17 22 * * *"
-    # Refresco horario en franja activa (06:00-22:00 CET) dentro de la cuota diaria de tado° (~72 req/día)
-    - cron: "17 5-20 * * *"
+  # Disparado puntualmente vía workflow_dispatch desde cron-job.org (55 6-23 * * * Europe/Madrid)
   workflow_dispatch:
     inputs:
       days_back:

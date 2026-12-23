@@ -720,6 +720,11 @@ function renderDailyTempChart(target, dayStartMs, nextDayStartMs, activeZones) {
   if (!datasets.length) {
     state.charts.dailyTemp?.destroy();
     state.charts.dailyTemp = null;
+    const tl = $("timeline-container");
+    if (tl) {
+      tl.style.paddingLeft = "";
+      tl.style.paddingRight = "";
+    }
     emptyEl.classList.remove("hidden");
     wrapEl.classList.add("hidden");
     return;
@@ -751,6 +756,13 @@ function renderDailyTempChart(target, dayStartMs, nextDayStartMs, activeZones) {
 
   const heatBandsPlugin = {
     id: "heatBands",
+    afterLayout(chart) {
+      const { chartArea, width } = chart;
+      const tl = $("timeline-container");
+      if (!chartArea || !tl) return;
+      tl.style.paddingLeft = `${Math.max(0, Math.round(chartArea.left) - 1)}px`;
+      tl.style.paddingRight = `${Math.max(0, Math.round(width - chartArea.right) - 1)}px`;
+    },
     beforeDatasetsDraw(chart) {
       const { ctx, chartArea, scales } = chart;
       if (!chartArea || !scales.x) return;

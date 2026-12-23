@@ -454,7 +454,7 @@ function renderHeader() {
   const s = state.supply || {};
   const badge = $("badge-supply");
   if (s.distributor || s.cups_masked) {
-    badge.textContent = [fixMojibake(s.distributor), fixMojibake(s.tariff), s.cups_masked].filter(Boolean).join(" · ");
+    const fullInfo = [fixMojibake(s.distributor), fixMojibake(s.tariff), s.cups_masked].filter(Boolean).join(" · "); badge.textContent = s.cups_masked || fixMojibake(s.distributor) || ""; badge.title = fullInfo;
     badge.classList.remove("hidden");
   }
   const ls = state.lastSync || {};

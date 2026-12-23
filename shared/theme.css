@@ -102,7 +102,8 @@ code {
   box-shadow: 0 18px 42px rgba(18, 28, 36, 0.34), inset 0 1px 0 rgba(235, 244, 248, 0.06);
 }
 
-.brand-mark { display: flex; align-items: center; gap: 0.7rem; }
+.brand-mark { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+.brand-mark > div { min-width: 0; }
 
 .flame-dot, .bolt-dot, .gas-dot { display: none; }
 
@@ -200,14 +201,15 @@ input:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.7rem;
+  flex-wrap: nowrap;
+  gap: 0.85rem;
   padding-bottom: 0.7rem;
   border-bottom: 1px solid var(--border);
 }
 
-.topbar-actions, .row-gap { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.meta-line { display: flex; align-items: center; gap: 0.45rem; margin-top: 2px; flex-wrap: wrap; }
+.topbar-actions { display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
+.row-gap { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.meta-line { display: flex; align-items: center; gap: 0.45rem; margin-top: 2px; min-width: 0; flex-wrap: nowrap; }
 
 .badge {
   font-size: 0.68rem;
@@ -217,6 +219,70 @@ input:focus {
   background: var(--surface-2);
   color: var(--text-2);
   border: 1px solid var(--border);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#sync-status {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact icon buttons with hover tooltips */
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  cursor: pointer;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.icon-btn svg { width: 15px; height: 15px; }
+.icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.icon-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  white-space: nowrap;
+  background: #1c262f;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  box-shadow: 0 8px 20px rgba(10, 18, 24, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition: opacity 0.14s, transform 0.14s;
+  z-index: 60;
+}
+
+.icon-btn[data-tooltip]:hover::after,
+.icon-btn[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .badge.ok {
@@ -543,6 +609,11 @@ tbody tr:hover { background: rgba(205, 224, 232, 0.05); }
   font-size: 0.8rem;
   box-shadow: 0 10px 24px rgba(18, 28, 36, 0.4);
   z-index: 50;
+}
+
+@media (max-width: 860px) {
+  .topbar { flex-wrap: wrap; }
+  .meta-line { flex-wrap: wrap; }
 }
 
 @media (max-width: 680px) {

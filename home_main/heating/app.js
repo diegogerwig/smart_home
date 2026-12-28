@@ -1,5 +1,5 @@
 ﻿import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
-import { saveSso, clearSso, trySsoUnlock } from "../../shared/auth.js?v=soft2";
+import { saveSso, clearSso, trySsoUnlock } from "../../shared/auth.js?v=soft8";
 
 const ZONE_COLORS = ["#6fc4a0", "#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#818cf8", "#c084fc"];
 const STORAGE_KEY = "smart_home_main_heating_key_v1";

@@ -1,10 +1,18 @@
 /**
  * Sesión compartida entre todos los módulos de Smart Home en el mismo origen.
  * Permite iniciar sesión una sola vez y descifrar automáticamente el resto de paneles
- * (cada archivo .enc.json conserva su propio salt aleatorio).
+ * en la misma pestaña o en pestañas nuevas.
  */
 
 const SSO_KEY = "smart_home_sso_v1";
+const ALL_MODULE_KEYS = [
+  "smart_home_portal_key_v1",
+  "smart_home_main_heating_key_v1",
+  "smart_home_main_electricity_key_v1",
+  "smart_home_main_garage_key_v1",
+  "smart_home_2_electricity_key_v1",
+  "smart_home_main_gas_key_v1",
+];
 
 function b64ToBytes(b64) {
   const bin = atob(b64);
@@ -19,12 +27,24 @@ function bytesToB64(bytes) {
   return btoa(bin);
 }
 
-export function saveSso(user, pass, remember) {
+export function clearAllModuleKeys(exceptKey = "") {
+  try {
+    for (const k of ALL_MODULE_KEYS) {
+      if (k === exceptKey) continue;
+      sessionStorage.removeItem(k);
+      localStorage.removeItem(k);
+    }
+  } catch {}
+}
+
+export function saveSso(user, pass, remember = true) {
   const payload = JSON.stringify({ user: String(user || "").trim().toLowerCase(), pass: String(pass || "") });
   try {
     sessionStorage.setItem(SSO_KEY, payload);
     if (remember) localStorage.setItem(SSO_KEY, payload);
     else localStorage.removeItem(SSO_KEY);
+    // Limpiar claves antiguas de otros módulos (p. ej. tras rotar contraseña)
+    clearAllModuleKeys();
   } catch {}
 }
 
@@ -32,6 +52,7 @@ export function clearSso() {
   try {
     sessionStorage.removeItem(SSO_KEY);
     localStorage.removeItem(SSO_KEY);
+    clearAllModuleKeys();
   } catch {}
 }
 
@@ -75,7 +96,9 @@ export async function trySsoUnlock(envelope, storageKey) {
     );
     const data = JSON.parse(new TextDecoder().decode(plainBuf));
     const b64 = bytesToB64(new Uint8Array(await crypto.subtle.exportKey("raw", key)));
-    (sso.remember ? localStorage : sessionStorage).setItem(storageKey, b64);
+    sessionStorage.setItem(storageKey, b64);
+    if (sso.remember) localStorage.setItem(storageKey, b64);
+    else localStorage.removeItem(storageKey);
     return { key, data };
   } catch {
     return null;

@@ -1,4 +1,4 @@
-import { saveSso, clearSso, trySsoUnlock, deriveKeyFromEnvelope } from "./shared/auth.js?v=soft3";
+﻿import { saveSso, clearSso, trySsoUnlock, deriveKeyFromEnvelope } from "./shared/auth.js?v=soft8";
 
 const PORTAL_KEY = "smart_home_portal_key_v1";
 const PORTAL_URL = "./data/portal.enc.json";

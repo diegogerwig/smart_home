@@ -1,5 +1,5 @@
 ﻿import Chart from "https://cdn.jsdelivr.net/npm/chart.js@4.4.8/auto/+esm";
-import { saveSso, clearSso, trySsoUnlock } from "../../shared/auth.js?v=soft2";
+import { saveSso, clearSso, trySsoUnlock } from "../../shared/auth.js?v=soft8";
 
 const STORAGE_KEY = "smart_home_2_electricity_key_v1";
 const TARIFF_STORAGE_KEY = "smart_home_2_electricity_tariff_v1";

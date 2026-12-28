@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=soft4" />
+  <link rel="stylesheet" href="styles.css?v=soft6" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -182,7 +182,11 @@
                 <span><i class="swatch swatch-med"></i>Media</span>
                 <span><i class="swatch swatch-high"></i>Alta</span>
               </div>
-              <button type="button" id="timeline-date" class="date-trigger" aria-label="Día del cronograma"></button>
+              <div class="day-nav">
+                <button type="button" id="timeline-prev" class="icon-btn day-nav-btn" data-tooltip="Día anterior" aria-label="Día anterior">‹</button>
+                <button type="button" id="timeline-date" class="date-trigger" aria-label="Día del cronograma"></button>
+                <button type="button" id="timeline-next" class="icon-btn day-nav-btn" data-tooltip="Día siguiente" aria-label="Día siguiente">›</button>
+              </div>
             </div>
           </div>
           <div id="timeline-container" class="timeline-container"></div>
@@ -231,6 +235,6 @@
     <div id="toast" class="toast hidden" role="status"></div>
   </div>
 
-  <script type="module" src="app.js?v=soft5"></script>
+  <script type="module" src="app.js?v=soft6"></script>
 </body>
 </html>

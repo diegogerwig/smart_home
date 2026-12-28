@@ -719,6 +719,11 @@ function renderMaxPower() {
 }
 
 function renderHourlyChart() {
+  const curIdx = state.days.findIndex((d) => d.date === state.hourlyDate);
+  const prevBtn = $("hourly-prev");
+  const nextBtn = $("hourly-next");
+  if (prevBtn) prevBtn.disabled = curIdx <= 0;
+  if (nextBtn) nextBtn.disabled = curIdx < 0 || curIdx >= state.days.length - 1;
   const day = state.daysByDate.get(state.hourlyDate);
   const summary = $("hourly-summary");
   if (!day) {
@@ -1058,6 +1063,16 @@ function bindEvents() {
       renderHourlyChart();
     });
   });
+  const stepHourly = (delta) => {
+    const idx = state.days.findIndex((d) => d.date === state.hourlyDate);
+    const target = state.days[idx + delta];
+    if (!target) return;
+    state.hourlyDate = target.date;
+    setDateTrigger("hourly-date", target.date);
+    renderHourlyChart();
+  };
+  $("hourly-prev")?.addEventListener("click", () => stepHourly(-1));
+  $("hourly-next")?.addEventListener("click", () => stepHourly(1));
 
   document.addEventListener("click", (e) => {
     if (dp.el && !dp.el.contains(e.target) && !dp.trigger?.contains(e.target)) closeDatePicker();

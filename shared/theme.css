@@ -392,6 +392,9 @@ input:focus {
 
 .date-inputs { display: flex; align-items: center; gap: 0.35rem; }
 
+.day-nav { display: inline-flex; align-items: center; gap: 0.25rem; }
+.day-nav-btn { width: 28px; height: 28px; font-size: 1.05rem; line-height: 1; }
+
 .date-trigger {
   display: inline-flex;
   align-items: center;

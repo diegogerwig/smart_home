@@ -641,6 +641,13 @@ function renderTempChart(rows) {
 function renderTimeline() {
   const container = $("timeline-container");
   const target = state.timelineDate;
+  const availDates = Array.from(new Set(state.reports.map((r) => r.report_date))).sort();
+  const curIdx = availDates.indexOf(target);
+  const prevBtn = $("timeline-prev");
+  const nextBtn = $("timeline-next");
+  if (prevBtn) prevBtn.disabled = curIdx <= 0;
+  if (nextBtn) nextBtn.disabled = curIdx < 0 || curIdx >= availDates.length - 1;
+
   if (!target) {
     container.innerHTML = `<p class="muted small">Selecciona una fecha para inspeccionar los tramos.</p>`;
     return;
@@ -1090,6 +1097,18 @@ function bindEvents() {
       renderTimeline();
     });
   });
+
+  const stepTimeline = (delta) => {
+    const avail = Array.from(new Set(state.reports.map((r) => r.report_date))).sort();
+    const idx = avail.indexOf(state.timelineDate);
+    const next = avail[idx + delta];
+    if (!next) return;
+    state.timelineDate = next;
+    setDateTrigger("timeline-date", next);
+    renderTimeline();
+  };
+  $("timeline-prev")?.addEventListener("click", () => stepTimeline(-1));
+  $("timeline-next")?.addEventListener("click", () => stepTimeline(1));
 }
 
 async function boot() {

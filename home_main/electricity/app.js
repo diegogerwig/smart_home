@@ -595,7 +595,21 @@ function renderMainChart(days) {
         },
       },
       scales: {
-        x: { stacked: state.stackBy === "period", ticks: { color: "#a2b8c4", maxRotation: 0 }, grid: { display: false } },
+        x: {
+          stacked: state.stackBy === "period",
+          ticks: {
+            color: "#a2b8c4",
+            autoSkip: labels.length > 45,
+            maxRotation: labels.length > 16 ? 45 : 0,
+            minRotation: labels.length > 16 ? 45 : 0,
+            font: { size: 10 },
+            callback(_, idx) {
+              const v = labels[idx] || "";
+              return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(5) : v;
+            },
+          },
+          grid: { display: false },
+        },
         y: {
           stacked: state.stackBy === "period",
           beginAtZero: true,

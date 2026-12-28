@@ -284,8 +284,10 @@ async function boot() {
     const sso = await trySsoUnlock(env, PORTAL_KEY);
     if (sso) {
       renderPortal(sso.data);
+      return;
     }
   } catch {}
+  $("view-login").classList.remove("hidden");
 }
 
 boot();

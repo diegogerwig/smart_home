@@ -523,7 +523,21 @@ function renderMainChart(rows) {
         },
       },
       scales: {
-        x: { stacked: true, ticks: { color: "#a2b8c4" }, grid: { display: false } },
+        x: {
+          stacked: true,
+          ticks: {
+            color: "#a2b8c4",
+            autoSkip: labels.length > 45,
+            maxRotation: labels.length > 16 ? 45 : 0,
+            minRotation: labels.length > 16 ? 45 : 0,
+            font: { size: 10 },
+            callback(_, idx) {
+              const v = labels[idx] || "";
+              return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(5) : v;
+            },
+          },
+          grid: { display: false },
+        },
         y: {
           stacked: true,
           ticks: { color: "#a2b8c4", callback: (v) => `${v}h` },
@@ -603,7 +617,20 @@ function renderTempChart(rows) {
       maintainAspectRatio: false,
       plugins: { legend: { position: "bottom", labels: { color: "#cedce3", boxWidth: 12 } } },
       scales: {
-        x: { ticks: { color: "#a2b8c4" }, grid: { display: false } },
+        x: {
+          ticks: {
+            color: "#a2b8c4",
+            autoSkip: labels.length > 45,
+            maxRotation: labels.length > 16 ? 45 : 0,
+            minRotation: labels.length > 16 ? 45 : 0,
+            font: { size: 10 },
+            callback(_, idx) {
+              const v = labels[idx] || "";
+              return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(5) : v;
+            },
+          },
+          grid: { display: false },
+        },
         y: { position: "left", ticks: { color: "#a2b8c4", callback: (v) => `${v}h` }, grid: { color: "rgba(205,224,232,0.09)" } },
         y1: { position: "right", ticks: { color: "#cedce3", callback: (v) => `${v}°` }, grid: { drawOnChartArea: false } },
       },

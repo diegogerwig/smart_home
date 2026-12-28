@@ -533,7 +533,9 @@ function renderMainChart(rows) {
             font: { size: 10 },
             callback(_, idx) {
               const v = labels[idx] || "";
-              return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(5) : v;
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+              const rm = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"][Number(v.slice(5, 7)) - 1] || v.slice(5, 7);
+              return `${rm}-${v.slice(8, 10)}`;
             },
           },
           grid: { display: false },
@@ -626,7 +628,9 @@ function renderTempChart(rows) {
             font: { size: 10 },
             callback(_, idx) {
               const v = labels[idx] || "";
-              return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(5) : v;
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+              const rm = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"][Number(v.slice(5, 7)) - 1] || v.slice(5, 7);
+              return `${rm}-${v.slice(8, 10)}`;
             },
           },
           grid: { display: false },
